@@ -43,12 +43,13 @@ struct SettingsView: View {
                     ForEach(ClawdStyle.allCases) { Text($0.label).tag($0) }
                 }
                 Toggle("Fill Clawd with usage", isOn: $model.fillClawd)
+                Toggle("Animate Clawd (typing while a session works, blinking)", isOn: $model.animateClawd)
                 Picker("Follow", selection: $model.menuBarMetric) {
                     ForEach(MenuBarMetric.allCases) { Text($0.label).tag($0) }
                 }
                 Toggle("Show percentage next to Clawd", isOn: $model.showPercentInMenuBar)
                 ClawdMoodLegend()
-                Text("Clawd's body fills left to right with the limit he follows, and his pose changes with it. Hover over him in the menu bar for every limit.")
+                Text("Clawd's body fills left to right with the limit he follows, and his pose changes with it. Hover over him in the menu bar for every limit and session.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
 

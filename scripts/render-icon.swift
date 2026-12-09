@@ -48,19 +48,19 @@ ctx.setLineWidth(6)
 ctx.strokePath()
 ctx.restoreGState()
 
-// Clawd, the Claude Code character, from the same pixel layout as the menu bar: 13x5 body, 2-pixel eyes,
+// Clawd, the Claude Code character, from the same pixel layout as the menu bar: 13x8 body, eyes 1x2,
 // arms out on the chest row, four legs. Rows are counted down from the top.
-let unit: CGFloat = 38
+let unit: CGFloat = 34
 var body = Set<[Int]>()
-for y in 0..<5 { for x in 2...14 { body.insert([x, y]) } }
-for x in [2, 4, 12, 14] { body.insert([x, 5]) }
-for x in [0, 1, 15, 16] { body.insert([x, 3]) }
-let eyes: Set<[Int]> = [[5, 1], [5, 2], [11, 1], [11, 2]]
+for y in 0...7 { for x in 2...14 { body.insert([x, y]) } }
+for x in [2, 4, 12, 14] { for y in 8...9 { body.insert([x, y]) } }
+for x in [0, 1, 15, 16] { for y in 4...5 { body.insert([x, y]) } }
+let eyes: Set<[Int]> = [[4, 2], [4, 3], [12, 2], [12, 3]]
 body.subtract(eyes)
 
 let clawdWidth = 17 * unit
-let clawdHeight = 6 * unit
-let clawdOrigin = CGPoint(x: (canvas - clawdWidth) / 2, y: canvas / 2 - clawdHeight / 2 + 70)
+let clawdHeight = 10 * unit
+let clawdOrigin = CGPoint(x: (canvas - clawdWidth) / 2, y: canvas / 2 - clawdHeight / 2 + 95)
 func pixelRect(_ x: Int, _ y: Int) -> CGRect {
     CGRect(x: clawdOrigin.x + CGFloat(x) * unit, y: clawdOrigin.y + clawdHeight - CGFloat(y + 1) * unit, width: unit, height: unit)
 }
@@ -85,7 +85,7 @@ ctx.beginTransparencyLayer(auxiliaryInfo: nil)
 for pixel in body {
     let (x, y) = (pixel[0], pixel[1])
     let color: CGColor
-    if y == 0 { color = light } else if y >= 4 { color = dark } else { color = main }
+    if y == 0 { color = light } else if y >= 7 { color = dark } else { color = main }
     ctx.setFillColor(color)
     ctx.fill(pixelRect(x, y))
 }
@@ -103,7 +103,7 @@ let glyphOrigin = CGPoint(x: 0, y: clawdOrigin.y + 10)
 // Usage bar beneath the glyph: translucent track, terracotta fill
 let barWidth: CGFloat = 430
 let barHeight: CGFloat = 54
-let barRect = CGRect(x: (canvas - barWidth) / 2, y: glyphOrigin.y - 130, width: barWidth, height: barHeight)
+let barRect = CGRect(x: (canvas - barWidth) / 2, y: glyphOrigin.y - 150, width: barWidth, height: barHeight)
 ctx.addPath(CGPath(roundedRect: barRect, cornerWidth: barHeight / 2, cornerHeight: barHeight / 2, transform: nil))
 ctx.setFillColor(CGColor(gray: 1, alpha: 0.16))
 ctx.fillPath()

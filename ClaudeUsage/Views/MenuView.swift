@@ -80,7 +80,7 @@ struct MenuView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            ClawdView(mood: Clawd.mood(for: model))
+            ClawdView(pose: Clawd.pose(for: model))
                 .help("Clawd: \(Clawd.mood(for: model).label)")
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {

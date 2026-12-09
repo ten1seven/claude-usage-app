@@ -42,38 +42,81 @@ enum DebugModes {
         missing.authState = .missing
         render(MenuView().environment(missing), name: "menu-missing", width: MenuView.width, directory: directory)
 
-        // Every mood in every style, on a light and a dark menu bar.
-        let levels: [ClawdMood: Double] = [.content: 0.34, .busy: 0.68, .strained: 0.93, .resting: 1, .worried: 0.5, .away: 0.4]
-        for appearance in ["light", "dark"] {
-            let text = appearance == "dark" ? Color.white : Color.black
-            let sheet = VStack(alignment: .leading, spacing: 6) {
-                ForEach(ClawdStyle.allCases) { style in
-                    HStack(spacing: 18) {
-                        ForEach(ClawdMood.allCases, id: \.self) { mood in
-                            let fraction = levels[mood] ?? 0.5
-                            let marks = mood == .resting || mood == .worried
-                            let image: NSImage = {
-                                switch style {
-                                case .monochrome: return Clawd.image(mood: mood, fill: fraction, color: nil, includeMarks: marks)
-                                case .orange: return Clawd.image(mood: mood, fill: fraction, color: Clawd.orange, includeMarks: marks)
-                                case .status: return Clawd.image(mood: mood, fill: fraction, color: NSColor(GaugeStyle.color(for: fraction)), includeMarks: marks)
-                                }
-                            }()
-                            HStack(spacing: 5) {
-                                Image(nsImage: image).renderingMode(style == .monochrome ? .template : .original)
-                                Text(Formatting.percent(fraction)).font(.system(size: 12, weight: .medium)).monospacedDigit()
-                            }
-                            .frame(height: 22)
+        // Every mood in every style, on a light and a dark menu bar, labeled, as one sheet.
+        let levels: [ClawdMood: Double] = [.content: 0.34, .happy: 0.03, .working: 0.45, .busy: 0.68, .strained: 0.93,
+                                           .resting: 1, .worried: 0.5, .dizzy: 0.4, .away: 0.4]
+        func clawd(_ mood: ClawdMood, _ style: ClawdStyle) -> some View {
+            let fraction = levels[mood] ?? 0.5
+            let pixel = Clawd.menuBarPixel
+            let image: NSImage = {
+                switch style {
+                case .monochrome: return Clawd.image(mood: mood, fill: fraction, color: nil, pixel: pixel)
+                case .orange: return Clawd.image(mood: mood, fill: fraction, color: Clawd.orange, pixel: pixel)
+                case .status: return Clawd.image(mood: mood, fill: fraction, color: NSColor(GaugeStyle.color(for: fraction)), pixel: pixel)
+                }
+            }()
+            return HStack(spacing: 5) {
+                Image(nsImage: image).renderingMode(style == .monochrome ? .template : .original)
+                Text(Formatting.percent(fraction)).font(.system(size: 13, weight: .medium)).monospacedDigit().fixedSize()
+            }
+            .frame(width: 96, height: 24, alignment: .leading)
+        }
+        func bar(_ appearance: String) -> some View {
+            let dark = appearance == "dark"
+            return VStack(alignment: .leading, spacing: 8) {
+                Text(dark ? "Dark menu bar" : "Light menu bar")
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                Grid(alignment: .leading, horizontalSpacing: 26, verticalSpacing: 4) {
+                    ForEach(ClawdStyle.allCases) { style in
+                        GridRow {
+                            Text(style.label + (style == .monochrome ? " (default)" : ""))
+                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                                .frame(width: 96, alignment: .leading)
+                            ForEach(ClawdMood.allCases, id: \.self) { clawd($0, style) }
                         }
                     }
                 }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .foregroundStyle(dark ? Color.white : Color.black)
+                .environment(\.colorScheme, dark ? .dark : .light)
+                .background(dark ? Color(white: 0.16) : Color(white: 0.93), in: RoundedRectangle(cornerRadius: 8))
             }
-            .padding(10)
-            .foregroundStyle(text)
-            .background(appearance == "dark" ? Color(white: 0.16) : Color(white: 0.93))
-            render(sheet, name: "menubar-\(appearance)", width: nil, directory: directory, background: false)
         }
-        render(HStack(spacing: 24) { ForEach(ClawdMood.allCases, id: \.self) { ClawdView(mood: $0, pixel: 6) } }
+        let sheet = VStack(alignment: .leading, spacing: 18) {
+            Text("Clawd in the menu bar").font(.system(size: 18, weight: .semibold))
+            Grid(alignment: .topLeading, horizontalSpacing: 26, verticalSpacing: 4) {
+                GridRow {
+                    Color.clear.frame(width: 96, height: 1)
+                    ForEach(ClawdMood.allCases, id: \.self) { mood in
+                        VStack(alignment: .leading, spacing: 2) {
+                            ClawdView(mood: mood, pixel: 2.5)
+                                .frame(height: 28, alignment: .bottomLeading)
+                            Text(mood.label).font(.system(size: 12, weight: .semibold))
+                            Text(mood.trigger).font(.system(size: 10)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(width: 96, alignment: .leading)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            bar("dark")
+            bar("light")
+            Text("His body fills left to right with the limit he follows; the rest is drawn faint. While a session works he types (two frames, swapping every 0.45 s), with a sweat drop past 90%; when calm he blinks now and then. The more urgent pose wins: incident, limit reached, signed out, refresh failed, working, then usage.")
+                .font(.system(size: 11)).foregroundStyle(.secondary).frame(width: 980, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(24)
+        .foregroundStyle(Color.white)
+        .background(Color(white: 0.09))
+        .environment(\.colorScheme, .dark)
+        render(sheet, name: "menubar-states", width: nil, directory: directory, background: false)
+        render(HStack(alignment: .bottom, spacing: 24) {
+                   ForEach(ClawdMood.allCases, id: \.self) { ClawdView(mood: $0, pixel: 6) }
+                   ClawdView(pose: ClawdPose(.working, frame: 1), pixel: 6)
+                   ClawdView(pose: ClawdPose(.working, sweat: true), pixel: 6)
+                   ClawdView(pose: ClawdPose(.content, blink: true), pixel: 6)
+               }
                 .padding(20).background(Color(white: 0.08)),
                name: "clawd-moods", width: nil, directory: directory, background: false)
         render(SettingsView().environment(model), name: "settings", width: 520, directory: directory)

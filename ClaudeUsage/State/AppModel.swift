@@ -68,6 +68,9 @@ final class AppModel {
     var local: LocalStats?
     /// Claude Code sessions running on this Mac.
     var sessions: [ActiveSession] = []
+    /// Clawd's typing frame and blink, advanced by the animation loop.
+    var clawdFrame = 0
+    var clawdBlink = false
     let history: HistoryStore
     /// Bumped when history changes, so views reading `history` (a plain class) redraw.
     private(set) var historyVersion = 0
@@ -93,11 +96,18 @@ final class AppModel {
     var clawdStyle: ClawdStyle { didSet { defaults.set(clawdStyle.rawValue, forKey: "clawdStyle") } }
     /// Clawd's body fills left to right with the limit the menu bar follows.
     var fillClawd: Bool { didSet { defaults.set(fillClawd, forKey: "fillClawd") } }
+    /// Clawd types while a session works and blinks now and then.
+    var animateClawd: Bool {
+        didSet {
+            defaults.set(animateClawd, forKey: "animateClawd")
+            if !animateClawd { clawdFrame = 0; clawdBlink = false }
+        }
+    }
     var autoRenew: Bool { didSet { defaults.set(autoRenew, forKey: "autoRenew") } }
     var showSessions: Bool {
         didSet {
             defaults.set(showSessions, forKey: "showSessions")
-            if showSessions { Task { await scanSessions() } } else { sessions = [] }
+            if showSessions { Task { await scanSessions() } }
         }
     }
     var showLocalStats: Bool {
@@ -133,6 +143,7 @@ final class AppModel {
     private var notified: [String: Double]
     private var pollTask: Task<Void, Never>?
     private var sessionTask: Task<Void, Never>?
+    private var animationTask: Task<Void, Never>?
     private var lastRenewAttempt: Date?
     private var lastProfileFetch: Date?
     private var lastScan: Date?
@@ -147,6 +158,7 @@ final class AppModel {
         menuBarMetric = MenuBarMetric(rawValue: defaults.string(forKey: "menuBarMetric") ?? "") ?? .session
         clawdStyle = ClawdStyle(rawValue: defaults.string(forKey: "clawdStyle") ?? "") ?? .monochrome
         fillClawd = defaults.object(forKey: "fillClawd") as? Bool ?? true
+        animateClawd = defaults.object(forKey: "animateClawd") as? Bool ?? true
         autoRenew = defaults.object(forKey: "autoRenew") as? Bool ?? true
         showLocalStats = defaults.object(forKey: "showLocalStats") as? Bool ?? true
         showSessions = defaults.object(forKey: "showSessions") as? Bool ?? true
@@ -302,12 +314,41 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(10))
             }
         }
+        animationTask?.cancel()
+        animationTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.animateClawdStep()
+            }
+        }
     }
 
+    /// Sessions are scanned even with the section hidden: Clawd's working pose depends on them.
     func scanSessions() async {
-        guard isLive, showSessions else { return }
+        guard isLive else { return }
         let found = await SessionScanner.scan()
         if found != sessions { sessions = found }
+    }
+
+    /// One step of Clawd's animation: a typing frame every 0.45 s while a session works, otherwise a short
+    /// blink every few seconds. Each step redraws only the menu bar image.
+    private func animateClawdStep() async {
+        guard animateClawd else {
+            try? await Task.sleep(for: .seconds(2))
+            return
+        }
+        let mood = Clawd.mood(for: self)
+        if mood == .working {
+            clawdFrame = (clawdFrame + 1) % 2
+            try? await Task.sleep(for: .milliseconds(450))
+            return
+        }
+        if clawdFrame != 0 { clawdFrame = 0 }
+        try? await Task.sleep(for: .seconds(Double.random(in: 3.5...7)))
+        guard animateClawd, Clawd.mood(for: self).blinks else { return }
+        clawdBlink = true
+        try? await Task.sleep(for: .milliseconds(150))
+        clawdBlink = false
     }
 
     func refresh() async {

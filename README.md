@@ -2,7 +2,7 @@
 
 A macOS menu bar app for keeping tabs on your Claude plan's usage limits, built the same way as GitHub Status, Vercel Status and Meili Status.
 
-- **Clawd in the menu bar**: the Claude Code character, drawn from the CLI's own pixel art. His body fills left to right with the session limit (or the weekly limit, or whichever is higher), and his pose follows the state: calm, arms up past 60%, wide-eyed past 90%, asleep when a limit is used up, looking at a "!" during a Claude incident, and faded when the numbers are stale. White by default (black on a light menu bar), or Claude orange or status colors. An optional percentage sits beside him.
+- **Clawd in the menu bar**: the Claude Code character, drawn from the CLI's own pixel art at its true proportions (the CLI's pixels are twice as tall as wide, so each of its rows becomes two square rows). His body fills left to right with the session limit (or the weekly limit, or whichever is higher), and his pose follows the state: calm and blinking now and then, happy for the first 15 minutes of a fresh window, typing while any Claude Code session is working (with a sweat drop past 90%), arms up past 60%, wide-eyed and sweating past 90%, asleep when a limit is used up, looking at a "!" during a Claude incident, dizzy when a refresh fails, and faded when signed out. White by default (black on a light menu bar), or Claude orange or status colors. An optional percentage sits beside him. Every state is in [docs/menubar-states.png](docs/menubar-states.png).
 - **Session**: percent used, when the 5-hour window resets, a tick for how far through the window you are, and where it's heading: "On pace for about 70% by the reset" or "On pace to run out 3:40 PM, 1 hr before it resets".
 - **Weekly limits**: the all-models weekly limit and any model-specific ones (such as Fable), each with its reset and pace tick; this week's split by surface (Claude Code, Chats, Cowork); and extra usage spend when it's on.
 - **Active sessions**: every Claude Code session running on this Mac (Desktop, terminal, SDK or IDE), working or idle and for how long, with its project, model, cost since it started, and any subagents still running. Checked every 10 seconds.
@@ -90,7 +90,7 @@ dist/ClaudeUsage.app/Contents/MacOS/ClaudeUsage --live-snapshot /tmp/claude-usag
 
 ## App icon
 
-The icon is generated, not drawn by hand: `scripts/render-icon.swift` draws the 1024px artwork with CoreGraphics (dark rounded tile with a terracotta glow, Clawd the Claude Code character in pixels, and a usage bar). To change it, edit the script, then render it and resize it into `ClaudeUsage/Assets.xcassets/AppIcon.appiconset/`:
+The icon is generated, not drawn by hand: `scripts/render-icon.swift` draws the 1024px artwork with CoreGraphics (dark rounded tile with a terracotta glow, Clawd the Claude Code character in pixels on the same 17×10 grid as the menu bar, and a usage bar). To change it, edit the script, then render it and resize it into `ClaudeUsage/Assets.xcassets/AppIcon.appiconset/`:
 
 ```bash
 swiftc -O -o /tmp/render-icon scripts/render-icon.swift && /tmp/render-icon /tmp/icon-1024.png
