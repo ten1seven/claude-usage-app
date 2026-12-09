@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Claude Usage Updates</title>
+    <item>
+      <title>Version 1.0.0</title>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 09 Dec 2026 12:39:00 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>The first public release.</strong> Session and weekly limits with pace, usage history, your running Claude Code sessions and what each is doing, and a pixel Clawd in the menu bar who reacts to it all.</li>
+          <li><strong>Updates itself.</strong> From now on new versions arrive through this updater.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/claude-usage-app/releases/download/v1.0.0/ClaudeUsage.zip"
+        sparkle:edSignature="Vth9vbJUovKDdd37Z2KBATOonH1lriMyGbPqbto3IQOe9jklQwno+2O6op65WI9DjuXsNRYqLAgdWfAqRZkVBw=="
+        length="3144707"
+        type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>
