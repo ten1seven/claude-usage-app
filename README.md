@@ -1,0 +1,95 @@
+# Claude Usage
+
+A macOS menu bar app for keeping tabs on your Claude plan's usage limits, built the same way as GitHub Status, Vercel Status and Meili Status.
+
+- **Menu bar gauges**: a small dial and two stacked bars, the 5-hour session on top and the weekly limit below, plus an optional percentage (session, weekly, or whichever is highest). It turns into a warning sign during a Claude outage or when a limit is used up, and dims when the numbers are stale.
+- **Session**: percent used, when the 5-hour window resets, a tick for how far through the window you are, and where it's heading: "On pace for about 70% by the reset" or "On pace to run out 3:40 PM, 1 hr before it resets".
+- **Weekly limits**: the all-models weekly limit and any model-specific ones (such as Fable), each with its reset and pace tick; this week's split by surface (Claude Code, Chats, Cowork); and extra usage spend when it's on.
+- **History**: every refresh that changes something is saved (90 days kept), and charted as the last 24 hours of the session limit or four weeks of the weekly limit, with resets marked.
+- **Claude Code on this Mac**: today, 7 and 30 days of activity from Claude Code's own logs, a cost-per-day chart, and the top models and projects, priced at API list rates as a sense of scale (your plan isn't billed this way).
+- **Messages**: open incidents and maintenance from status.claude.com, a lapsed or soon-to-end Claude Code sign-in, limits at 90% or more, and limits on pace to run out.
+
+SwiftUI `MenuBarExtra`, macOS 14+, no third-party dependencies.
+
+## Build and run
+
+```bash
+xcodegen generate
+xcodebuild -project ClaudeUsage.xcodeproj -scheme ClaudeUsage -configuration Release -derivedDataPath build/DerivedData build
+open build/DerivedData/Build/Products/Release/ClaudeUsage.app
+```
+
+`scripts/package.sh` builds a Release copy into `dist/` and zips it. Signing uses the same Apple Development certificate and team as the other status apps.
+
+## Sign-in
+
+There's nothing to set up if you use the Claude Code CLI: the app reads the claude.ai sign-in the CLI keeps in the login Keychain (generic password, service `Claude Code-credentials`) and calls the same endpoint Claude Code's `/usage` command does.
+
+- It reads the item through `/usr/bin/security`, which is already on the item's access list because Claude Code writes it that way, so macOS doesn't ask for permission every time the CLI renews its token.
+- The app never writes the credential. Access tokens last about 8 hours and the CLI renews them only when it makes a request, so the token goes stale on days you use Claude Code through the desktop app or not at all. When that happens (and **Renew the token automatically** is on, the default), the app has the CLI renew it by running once:
+
+  ```bash
+  claude -p "Reply with ok." --model haiku --tools "" --strict-mcp-config --system-prompt "Reply with ok." --setting-sources "" --no-session-persistence
+  ```
+
+  That's about 850 tokens of Haiku, at most once every 15 minutes, and the CLI saves the new token itself. **Renew Now** in the menu or Settings does the same on demand.
+- The sign-in itself ends every so often (the CLI warns a few days ahead). The app shows a message five days out; run `claude auth login` to start a new one.
+- The `claude` command is found in the usual install locations (`~/.claude/local`, `~/.local/bin`, Homebrew, nvm), or through your login shell. Set its path in Settings if it lives somewhere else.
+
+## Notifications
+
+With **Notify about usage** on (the default), each refresh checks every limit (session, weekly, and model-specific weekly) and sends a macOS notification when one:
+
+1. crosses an alert level (75%, 90% and 100% by default; 50%, 80% and 95% are also available),
+2. is on pace to run out before it resets (from 25% used, once there's enough of the window to judge), or
+3. resets after being at least half used (off by default).
+
+Each fires once per window. There's also an alert for new status.claude.com incidents. **Send Test Notification** checks that macOS lets them through.
+
+## How pace works
+
+For each limit, the window started at `resets_at` minus its length (5 hours or 7 days). The rate is how much it filled over the last hour (session) or day (weekly), from saved history, or since the window started when there isn't enough history yet. Nothing is projected until 20 minutes into a session or 12 hours into a week.
+
+## Where the data comes from
+
+| Data | Source |
+| --- | --- |
+| Limits, resets, weekly split, extra usage | `GET https://api.anthropic.com/api/oauth/usage` (Bearer token, `anthropic-beta: oauth-2025-04-20`) |
+| Account and plan | `GET https://api.anthropic.com/api/oauth/profile` (hourly) |
+| Platform status | `GET https://status.claude.com/api/v2/summary.json` |
+| Claude Code activity | `~/.claude/projects/**/*.jsonl` (last 32 days) |
+
+**Caveats**
+
+- The OAuth usage endpoint isn't publicly documented. The app uses the generic `limits` array when it's there (it carries model-scoped weekly limits and severities) and falls back to `five_hour` / `seven_day` / `seven_day_opus` / `seven_day_sonnet`. Decoding is lenient so new fields don't break it.
+- Claude Code writes one log line per content block of a reply, and resumed sessions copy earlier messages into a new file, so lines are de-duplicated by message id and request id and counted at their earliest timestamp. Parsed entries are cached in `~/Library/Application Support/ClaudeUsage/log-cache.plist` with each file's read offset, so a refresh reads only what was appended. The first scan of a busy month takes about 15 seconds; later ones take well under a second.
+- Prices (per million tokens, cache writes at 1.25x input for 5 minutes and 2x for 1 hour) are hard-coded in `LogScanner.swift`. Models with no known price are left out of the cost and noted under the section.
+
+## Debugging
+
+Render the UI with sample data (no network):
+
+```bash
+build/DerivedData/Build/Products/Debug/ClaudeUsage.app/Contents/MacOS/ClaudeUsage --snapshot /tmp/claude-usage-snapshots
+```
+
+Dump the raw usage and profile responses for your sign-in, with names, emails and ids redacted, to check real field names:
+
+```bash
+build/DerivedData/Build/Products/Debug/ClaudeUsage.app/Contents/MacOS/ClaudeUsage --dump /tmp/claude-usage-dump
+```
+
+Render the menu from your real data after the first refresh, printing the model state:
+
+```bash
+dist/ClaudeUsage.app/Contents/MacOS/ClaudeUsage --live-snapshot /tmp/claude-usage-live
+```
+
+## App icon
+
+The icon is generated, not drawn by hand: `scripts/render-icon.swift` draws the 1024px artwork with CoreGraphics (dark rounded tile with a terracotta glow, Clawd the Claude Code character in pixels, and a usage bar). To change it, edit the script, then render it and resize it into `ClaudeUsage/Assets.xcassets/AppIcon.appiconset/`:
+
+```bash
+swiftc -O -o /tmp/render-icon scripts/render-icon.swift && /tmp/render-icon /tmp/icon-1024.png
+for s in 16 32 128 256 512; do sips -z $s $s /tmp/icon-1024.png --out ClaudeUsage/Assets.xcassets/AppIcon.appiconset/icon_${s}x${s}@1x.png; sips -z $((s*2)) $((s*2)) /tmp/icon-1024.png --out ClaudeUsage/Assets.xcassets/AppIcon.appiconset/icon_${s}x${s}@2x.png; done
+```
