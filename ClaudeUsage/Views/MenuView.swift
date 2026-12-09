@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MenuView: View {
     @Environment(AppModel.self) private var model
+    @Environment(Updater.self) private var updater
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openURL) private var openURL
     @State private var contentHeight: CGFloat = 0
@@ -67,6 +68,10 @@ struct MenuView: View {
                     }
                 }
                 .padding(16)
+            }
+            if let version = updater.availableVersion {
+                CardHairline()
+                updateBanner(version)
             }
             CardHairline()
             footer
@@ -165,6 +170,23 @@ struct MenuView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardPanel(cornerRadius: 16, padding: 16)
+    }
+
+    private func updateBanner(_ version: String) -> some View {
+        Button { updater.checkForUpdates() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .foregroundStyle(GaugeStyle.brand)
+                Text("Version \(version) is available")
+                Spacer()
+                Text("Update…").foregroundStyle(CardTheme.secondary)
+            }
+            .font(.system(size: 12, weight: .medium))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
     }
 
     private var footer: some View {

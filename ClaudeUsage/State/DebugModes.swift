@@ -25,9 +25,9 @@ enum DebugModes {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         MenuView.maxContentHeight = 4000
         let model = AppModel.sample()
-        render(MenuView().environment(model), name: "menu", width: MenuView.width, directory: directory)
+        render(MenuView().environment(model).environment(Updater(enabled: false)), name: "menu", width: MenuView.width, directory: directory)
         UserDefaults.standard.set("weekly", forKey: "historyRange")
-        render(MenuView().environment(model), name: "menu-weekly", width: MenuView.width, directory: directory)
+        render(MenuView().environment(model).environment(Updater(enabled: false)), name: "menu-weekly", width: MenuView.width, directory: directory)
         UserDefaults.standard.set("session", forKey: "historyRange")
         render(HistorySection(previewHover: 0.62).padding(16).frame(width: MenuView.width).environment(model)
                 .background(CardBackground(accent: .orange)).environment(\.colorScheme, .dark).foregroundStyle(.white),
@@ -39,10 +39,10 @@ enum DebugModes {
         expired.local = nil
         expired.authState = .expired
         expired.cliPath = "/usr/local/bin/claude"
-        render(MenuView().environment(expired), name: "menu-expired", width: MenuView.width, directory: directory)
+        render(MenuView().environment(expired).environment(Updater(enabled: false)), name: "menu-expired", width: MenuView.width, directory: directory)
         let missing = AppModel(startPolling: false)
         missing.authState = .missing
-        render(MenuView().environment(missing), name: "menu-missing", width: MenuView.width, directory: directory)
+        render(MenuView().environment(missing).environment(Updater(enabled: false)), name: "menu-missing", width: MenuView.width, directory: directory)
 
         // Every mood in every style, on a light and a dark menu bar, labeled, as one sheet.
         let levels: [ClawdMood: Double] = [.content: 0.34, .happy: 0.03, .working: 0.45, .busy: 0.68, .strained: 0.93,
@@ -121,7 +121,7 @@ enum DebugModes {
                }
                 .padding(20).background(Color(white: 0.08)),
                name: "clawd-moods", width: nil, directory: directory, background: false)
-        render(SettingsView().environment(model), name: "settings", width: 520, directory: directory)
+        render(SettingsView().environment(model).environment(Updater(enabled: false)), name: "settings", width: 520, directory: directory)
         exit(0)
     }
 
@@ -170,7 +170,7 @@ enum DebugModes {
         if let local = model.local {
             print("local: files=\(local.filesScanned) today=\(Formatting.currency(local.today.cost)) 30d=\(Formatting.currency(local.last30.cost)) models=\(local.byModel.map(\.name))")
         }
-        render(MenuView().environment(model), name: "live-menu", width: MenuView.width, directory: directory)
+        render(MenuView().environment(model).environment(Updater(enabled: false)), name: "live-menu", width: MenuView.width, directory: directory)
         render(MenuBarLabel(model: model).padding(4), name: "live-menubar", width: nil, directory: directory)
         exit(0)
     }

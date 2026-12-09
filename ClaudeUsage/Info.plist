@@ -28,5 +28,13 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://ten1seven.github.io/claude-usage-app/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>uAwDpM1DcweOFwT/6ed81WWnw/JbnPJU1YbGNPaxE+Q=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>

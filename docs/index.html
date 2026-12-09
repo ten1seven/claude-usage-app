@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Usage: your Claude limits in your Mac's menu bar</title>
+<meta name="description" content="A free, unofficial macOS menu bar app that shows your Claude plan's session and weekly limits, pace projections, usage history and your running Claude Code sessions, with a pixel Clawd that reacts to it all.">
+<meta property="og:title" content="Claude Usage">
+<meta property="og:description" content="Your Claude limits in your Mac's menu bar: session and weekly usage, pace, history and live Claude Code sessions.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ten1seven.github.io/claude-usage-app/">
+<meta property="og:image" content="https://ten1seven.github.io/claude-usage-app/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Claude Usage: know your limits before you hit them. The menu bar popup showing a session at 64%.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ten1seven.github.io/claude-usage-app/img/og.png">
+<meta name="theme-color" content="#0d0a08">
+<link rel="icon" href="img/icon.png">
+<style>
+  :root {
+    --bg: #0d0a08;
+    --ink: #f5eee6;
+    --muted: #b0a396;
+    --faint: #75685c;
+    --line: rgba(255,240,225,.09);
+    --card: rgba(255,240,225,.035);
+    --clay: #d97757;
+    --clay-hi: #f0a283;
+    --green: #4fc77a;
+    --amber: #f2b33d;
+    --red: #ef6461;
+    --round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden;
+  }
+  a { color: inherit; }
+  img { display: block; max-width: 100%; height: auto; }
+  canvas.clawd { image-rendering: pixelated; display: block; }
+
+  /* ---------- backdrop: warm glow over a faint pixel grid ---------- */
+  .glow {
+    position: absolute; inset: 0 0 auto 0; height: 1400px; z-index: -1; overflow: hidden;
+    background:
+      radial-gradient(1000px 560px at 80% -6%, rgba(217,119,87,.30), transparent 62%),
+      radial-gradient(800px 480px at 6% 18%, rgba(242,179,61,.08), transparent 60%),
+      linear-gradient(#17100c, var(--bg) 80%);
+  }
+  .glow::before {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,240,225,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,240,225,.035) 1px, transparent 1px);
+    background-size: 24px 24px;
+    -webkit-mask-image: radial-gradient(900px 600px at 70% 10%, #000, transparent 75%);
+            mask-image: radial-gradient(900px 600px at 70% 10%, #000, transparent 75%);
+  }
+  #rain { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* ---------- nav ---------- */
+  nav { max-width: 1180px; margin: 0 auto; padding: 22px 28px; display: flex; align-items: center; gap: 12px; }
+  nav .brand { display: flex; align-items: center; gap: 10px; font: 600 17px var(--round); text-decoration: none; }
+  nav .brand img { width: 30px; height: 30px; }
+  nav .spacer { flex: 1; }
+  nav a.link { color: var(--muted); text-decoration: none; font-size: 15px; padding: 6px 10px; }
+  nav a.link:hover { color: var(--ink); }
+
+  /* ---------- hero ---------- */
+  .hero {
+    max-width: 1180px; margin: 0 auto; padding: 56px 28px 0;
+    display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: start;
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font: 600 13px var(--round); letter-spacing: .08em; text-transform: uppercase; color: var(--clay-hi);
+    background: rgba(217,119,87,.09); border: 1px solid rgba(217,119,87,.25);
+    padding: 6px 12px; border-radius: 999px;
+  }
+  .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+  h1 { font: 800 clamp(46px, 6.4vw, 84px)/.98 var(--round); letter-spacing: -.035em; margin: 22px 0; }
+  h1 .grad {
+    background: linear-gradient(100deg, #fff 5%, var(--clay-hi) 50%, var(--clay) 95%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede { font-size: 20px; color: var(--muted); max-width: 530px; margin: 0 0 34px; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    font: 650 17px var(--round); text-decoration: none; color: #1d0d06;
+    background: linear-gradient(180deg, #f3b094, var(--clay));
+    padding: 15px 26px; border-radius: 14px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 10px 30px -8px rgba(217,119,87,.75);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 16px 40px -8px rgba(217,119,87,.9); }
+  .btn svg { width: 18px; height: 18px; }
+  .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+  .meta { color: var(--faint); font-size: 14px; }
+  .meta b { color: var(--muted); font-weight: 500; }
+
+  .stage { position: relative; }
+  .menubar {
+    height: 34px; border-radius: 10px 10px 0 0;
+    background: rgba(28,22,18,.75); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--line); border-bottom: none;
+    display: flex; align-items: center; justify-content: flex-end; gap: 18px;
+    padding: 0 16px; font: 500 13.5px var(--sans); color: #ece3da;
+  }
+  .menubar .faded { color: #8d8176; }
+  .menubar .item { display: flex; align-items: center; gap: 7px; padding: 3px 9px; border-radius: 6px; background: rgba(255,255,255,.14); }
+  .menubar .item span { font-variant-numeric: tabular-nums; }
+  .popup {
+    position: relative; margin: 8px 40px 0 auto; width: min(380px, 100%);
+    border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 40px 80px -20px rgba(0,0,0,.85), 0 0 0 .5px rgba(0,0,0,.6), 0 0 120px -30px rgba(217,119,87,.45);
+    -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent);
+    transform: translateY(14px); opacity: 0; animation: drop .9s .25s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+  @keyframes drop { to { transform: none; opacity: 1; } }
+
+  /* ---------- mood ticker ---------- */
+  .ticker {
+    margin-top: 90px; border-block: 1px solid var(--line); overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  }
+  .ticker .track { display: flex; gap: 46px; width: max-content; padding: 16px 0; animation: scroll 60s linear infinite; }
+  .ticker span { font: 600 15px var(--round); color: var(--faint); white-space: nowrap; display: flex; gap: 10px; align-items: center; }
+  .ticker canvas { opacity: .8; }
+  @keyframes scroll { to { transform: translateX(-50%); } }
+
+  /* ---------- sections ---------- */
+  section { max-width: 1180px; margin: 0 auto; padding: 110px 28px 0; }
+  .kicker { font: 600 13px var(--round); letter-spacing: .1em; text-transform: uppercase; color: var(--clay-hi); margin: 0 0 12px; }
+  h2 { font: 750 clamp(32px, 4vw, 50px)/1.05 var(--round); letter-spacing: -.025em; margin: 0 0 18px; }
+  .sub { color: var(--muted); font-size: 19px; max-width: 640px; margin: 0; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 50px; }
+  .feature {
+    background: linear-gradient(180deg, rgba(255,240,225,.05), rgba(255,240,225,.015));
+    border: 1px solid var(--line); border-radius: 20px; padding: 26px 24px 24px;
+    transition: border-color .2s, transform .2s;
+  }
+  .feature:hover { border-color: rgba(217,119,87,.4); transform: translateY(-3px); }
+  .feature .ico {
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 18px;
+    background: rgba(217,119,87,.13); color: var(--clay-hi);
+  }
+  .feature .ico.g { background: rgba(79,199,122,.12); color: var(--green); }
+  .feature .ico.a { background: rgba(242,179,61,.12); color: var(--amber); }
+  .feature .ico svg { width: 22px; height: 22px; }
+  .feature h3 { font: 680 19px var(--round); margin: 0 0 6px; }
+  .feature p { color: var(--muted); font-size: 15.5px; margin: 0; }
+
+  .bar { margin-top: 18px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); position: relative; overflow: visible; }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--clay); width: 64%; }
+  .bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 1px; background: #fff; left: 91%; }
+  .bar-caption { display: flex; justify-content: space-between; color: var(--faint); font-size: 12.5px; margin-top: 8px; }
+
+  /* ---------- moods ---------- */
+  .moods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 50px; }
+  .mood {
+    display: flex; align-items: center; gap: 18px; text-align: left; font: inherit; color: inherit;
+    border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; background: var(--card); cursor: pointer;
+    transition: border-color .2s, background .2s;
+  }
+  .mood:hover, .mood.on { border-color: rgba(217,119,87,.45); background: rgba(217,119,87,.07); }
+  .mood .pic { width: 92px; flex: none; display: grid; place-items: center start; }
+  .mood b { display: block; font: 680 16.5px var(--round); }
+  .mood span { color: var(--muted); font-size: 14px; }
+  .moods-note { color: var(--faint); font-size: 14px; margin-top: 18px; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+  .shot {
+    border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); max-width: 420px; margin: 0 auto;
+    box-shadow: 0 50px 100px -30px rgba(0,0,0,.9), 0 0 140px -40px rgba(217,119,87,.35);
+    -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent);
+  }
+  .list { list-style: none; padding: 0; margin: 28px 0 0; }
+  .list li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 16px; }
+  .list li:last-child { border-bottom: none; }
+  .list li strong { color: var(--ink); font-weight: 600; }
+  .list li .k { flex: none; width: 22px; color: var(--clay-hi); font-family: var(--mono); }
+
+  /* live session demo */
+  .term {
+    border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 18px 20px; font-size: 15px;
+  }
+  .row { padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: none; }
+  .row .top { display: flex; align-items: baseline; gap: 10px; }
+  .row .top .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--clay); flex: none; position: relative; top: -1px; }
+  .row .top .dot.idle { background: #6b625a; }
+  .row .top .dot.busy { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(217,119,87,.0), 0 0 12px rgba(217,119,87,.9); } }
+  .row .name { font-weight: 600; }
+  .row .state { margin-left: auto; color: var(--clay-hi); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .row .state.idle { color: var(--faint); }
+  .row .det { color: var(--faint); font-size: 13.5px; margin: 2px 0 0 18px; }
+  .row .act { color: var(--muted); font-size: 14px; margin: 4px 0 0 18px; min-height: 1.4em; }
+  .row .act::before { content: "▶ "; color: var(--clay); font-size: 11px; }
+  .row .act.prompt::before { content: "❝ "; color: var(--faint); }
+
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 32px; }
+  .stat { border: 1px solid var(--line); border-radius: 16px; padding: 18px; background: var(--card); }
+  .stat b { display: block; font: 800 34px/1 var(--round); letter-spacing: -.02em; }
+  .stat span { color: var(--muted); font-size: 14px; }
+
+  .final { margin: 130px auto 0; max-width: 1180px; padding: 0 28px; }
+  .final .card {
+    position: relative; overflow: hidden; text-align: center; border-radius: 28px; padding: 80px 28px;
+    border: 1px solid rgba(217,119,87,.25);
+    background: radial-gradient(700px 300px at 50% 0%, rgba(217,119,87,.25), transparent 70%), linear-gradient(180deg, #1a120d, #110c09);
+  }
+  .final img.icon { width: 112px; height: 112px; margin: 0 auto 22px; filter: drop-shadow(0 20px 40px rgba(0,0,0,.6)); }
+  .final .sub { margin: 0 auto 32px; }
+  .final .cta { justify-content: center; }
+  .steps { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 28px; margin-top: 30px; color: var(--muted); font-size: 15px; }
+  .steps b { color: var(--clay-hi); font-family: var(--round); margin-right: 6px; }
+  code { font: 14px var(--mono); background: rgba(255,255,255,.07); padding: 2px 6px; border-radius: 5px; color: var(--ink); }
+
+  footer {
+    max-width: 1180px; margin: 0 auto; padding: 50px 28px 60px; color: var(--faint); font-size: 13.5px;
+    display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between;
+  }
+  footer a { color: var(--muted); }
+
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (max-width: 920px) {
+    .hero, .split { grid-template-columns: 1fr; }
+    .popup { margin: 8px auto 0; }
+    .features, .moods { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    .features, .moods, .stat-row { grid-template-columns: 1fr; }
+    .menubar .faded { display: none; }
+    nav a.link { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { animation: none !important; transition: none !important; }
+    .popup, .reveal { opacity: 1; transform: none; }
+    #rain { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="glow" aria-hidden="true"><canvas id="rain"></canvas></div>
+
+<nav>
+  <a class="brand" href="#"><img src="img/icon.png" alt="">Claude Usage</a>
+  <span class="spacer"></span>
+  <a class="link" href="#features">Features</a>
+  <a class="link" href="#clawd">Clawd</a>
+  <a class="link" href="#sessions">Sessions</a>
+  <a class="link" href="https://github.com/ten1seven/claude-usage-app">GitHub</a>
+</nav>
+
+<header class="hero">
+  <div>
+    <span class="eyebrow"><span class="dot"></span>Free for macOS</span>
+    <h1>Know your limits <span class="grad">before you hit them.</span></h1>
+    <p class="lede">Claude Usage sits in your Mac's menu bar and keeps an eye on your Claude plan:
+      <strong>session and weekly limits, where you're headed by the reset,</strong> and every Claude Code
+      session you have running. A little pixel Clawd tells you how it's going at a glance.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/ten1seven/claude-usage-app/releases/latest/download/ClaudeUsage.zip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+        Download for Mac
+      </a>
+      <span class="meta"><b class="version">Version 1.0</b> · macOS 14 or later · Apple silicon &amp; Intel</span>
+    </div>
+  </div>
+
+  <div class="stage" aria-label="The app's menu bar item and its popup">
+    <div class="menubar">
+      <span class="faded">Tue 12:42 PM</span>
+      <span class="item"><canvas class="clawd" id="bar-clawd" aria-hidden="true"></canvas><span id="bar-pct">64%</span></span>
+    </div>
+    <img class="popup" src="img/popup.jpg" width="380" height="800"
+         alt="The Claude Usage popup with sample data: the session at 64% and on pace for 91% by the reset, weekly limits, usage by surface, extra usage, and three active Claude Code sessions with what each is doing">
+  </div>
+</header>
+
+<div class="ticker" aria-hidden="true"><div class="track" id="ticker"></div></div>
+
+<section id="features">
+  <p class="kicker reveal">Everything /usage knows, always on screen</p>
+  <h2 class="reveal">Stop typing /usage.</h2>
+  <p class="sub reveal">It reads the sign-in Claude Code already keeps in your Keychain, so there's nothing to set up and no extra account.
+    Open it and your plan's limits are right there.</p>
+
+  <div class="features">
+    <div class="feature reveal">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M9 2h6"/></svg></div>
+      <h3>Session and weekly limits</h3>
+      <p>The five-hour window, the weekly limits and per-model caps, with when each resets, plus extra usage against your monthly cap.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div>
+      <h3>Pace, not just percent</h3>
+      <p>Where you'll land by the reset at your current rate, and a heads-up when a limit is on pace to run out early.</p>
+      <div class="bar" aria-label="64% used, on pace for 91%"><i></i><b></b></div>
+      <div class="bar-caption"><span>64% now</span><span>on pace for 91%</span></div>
+    </div>
+    <div class="feature reveal">
+      <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+      <h3>History</h3>
+      <p>The last day of your session window and four weeks of weekly usage, charted, so you can see your rhythm.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></div>
+      <h3>Live Claude Code sessions</h3>
+      <p>Every session running on your Mac, what it's doing right now, its subagents and cost. Click one to jump to it.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+      <h3>Notifications that matter</h3>
+      <p>At the thresholds you pick, when you're on pace to run out, when a busy window resets, and when Claude has an incident.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></div>
+      <h3>Quietly up to date</h3>
+      <p>Refreshes on its own, renews a lapsed token through the <code>claude</code> CLI if you allow it, and updates itself when there's a new version.</p>
+    </div>
+  </div>
+</section>
+
+<section id="clawd">
+  <p class="kicker reveal">Meet your menu bar buddy</p>
+  <h2 class="reveal">Clawd has nine moods.</h2>
+  <p class="sub reveal">He fills up with your usage, types along while a session works, sweats past 90%, naps when you hit a limit
+    and frets when Claude has an incident. Tap one to see it in your menu bar above.</p>
+  <div class="moods" id="moods"></div>
+  <p class="moods-note reveal">Prefer the classic look? Settings has white, Claude orange and status colors.</p>
+</section>
+
+<section id="sessions">
+  <div class="split">
+    <div>
+      <p class="kicker reveal">What are all those agents doing?</p>
+      <h2 class="reveal">Every session, one glance.</h2>
+      <p class="sub reveal">Claude Code in Terminal, in the Claude app, from scripts: each running session shows up with its project,
+        model and cost, and a line saying what it's doing right now.</p>
+      <ul class="list reveal">
+        <li><span class="k">▶</span><span><strong>The step in progress:</strong> the command it's running, the file it's editing, or the agent it's waiting on.</span></li>
+        <li><span class="k">↗</span><span><strong>Click to open</strong> the session in Claude, or continue a terminal session there.</span></li>
+        <li><span class="k">⋯</span><span><strong>End a runaway session</strong> from the menu. It asks first, and the conversation stays saved.</span></li>
+      </ul>
+    </div>
+    <div class="term reveal" aria-label="Animated example of the sessions list">
+      <div class="row">
+        <div class="top"><span class="dot busy"></span><span class="name">Checkout redesign</span><span class="state" id="t1">working 3 min</span></div>
+        <div class="det">storefront · Desktop · Opus 5.5 · $8.20</div>
+        <div class="act" id="a1"></div>
+      </div>
+      <div class="row">
+        <div class="top"><span class="dot busy"></span><span class="name">Token renewal edge cases</span><span class="state" id="t2">working</span></div>
+        <div class="det">claude-usage-app · Terminal · Fable 5.2 · $2.73</div>
+        <div class="act" id="a2"></div>
+      </div>
+      <div class="row">
+        <div class="top"><span class="dot idle"></span><span class="name">Button component audit</span><span class="state idle">idle 25 min</span></div>
+        <div class="det">design-system · Desktop · Opus 5.5 · $4.10</div>
+        <div class="act prompt">Audit every Button variant against the accessibility checklist</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="local">
+  <div class="split">
+    <img class="shot reveal" src="img/history.jpg" width="380" height="750" loading="lazy"
+         alt="Usage history and Claude Code activity with sample data: a 24-hour session chart, today's, 7-day and 30-day API-equivalent cost, a daily bar chart, and breakdowns by model and project">
+    <div>
+      <p class="kicker reveal">Read from this Mac, kept on this Mac</p>
+      <h2 class="reveal">See where the tokens go.</h2>
+      <p class="sub reveal">Claude Usage reads Claude Code's own logs to show daily activity, which models and projects use the most,
+        and what it would cost at API prices. Nothing leaves your Mac.</p>
+      <div class="stat-row reveal">
+        <div class="stat"><b>0</b><span>accounts to create</span></div>
+        <div class="stat"><b>10 sec</b><span>between session checks</span></div>
+        <div class="stat"><b>$0</b><span>free and open source</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="final">
+  <div class="card reveal">
+    <img class="icon" src="img/icon.png" alt="">
+    <h2>Keep Clawd happy.</h2>
+    <p class="sub">Free, signed and notarized by Apple, and it keeps itself up to date. Needs Claude Code signed in with a Claude plan.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/ten1seven/claude-usage-app/releases/latest/download/ClaudeUsage.zip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+        Download for Mac
+      </a>
+      <a class="btn ghost" href="https://github.com/ten1seven/claude-usage-app/releases">Release notes</a>
+    </div>
+    <div class="steps"><span><b>1</b>Unzip</span><span><b>2</b>Drag to Applications</span><span><b>3</b>Look up at your menu bar</span></div>
+  </div>
+</div>
+
+<footer>
+  <span>Claude Usage · <span class="version">Version 1.0</span> · Made in Colorado.</span>
+  <span>An independent, unofficial app. Not made by, endorsed by or affiliated with Anthropic. Claude is a trademark of Anthropic.</span>
+  <a href="https://github.com/ten1seven/claude-usage-app">Source on GitHub</a>
+</footer>
+
+<script>
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Clawd, ported from the app's Clawd.swift: a 17×10 grid plus up to 6 columns of marks ----------
+const MOODS = [
+  ['content', 'Plenty left', 'Under 60% used'],
+  ['happy', 'Fresh window', 'First 15 minutes of a new session'],
+  ['working', 'Session working', 'A Claude Code session is busy'],
+  ['busy', 'Past 60%', '60–90% used'],
+  ['strained', 'Past 90%', '90% or more, with a sweat drop'],
+  ['resting', 'Limit reached', 'A limit at 100%'],
+  ['worried', 'Claude incident', 'status.claude.com reports one'],
+  ['dizzy', 'Refresh failed', 'The last refresh failed'],
+  ['away', 'Signed out', 'Claude Code sign-in lapsed'],
+];
+const block = (x0, x1, y0, y1, out = []) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push(x + ',' + y); return out; };
+function pixels(mood, frame = 0, blink = false, sweat = false) {
+  const body = new Set(block(2, 14, 0, 7));
+  for (const x of [2, 4, 12, 14]) block(x, x, 8, 9).forEach(p => body.add(p));
+  const add = ps => ps.forEach(p => body.add(p));
+  if (mood === 'busy' || mood === 'strained') {
+    add(['1,5', '1,4', '0,4', '0,3', '0,2', '0,1', '15,5', '15,4', '16,4', '16,3', '16,2', '16,1']);
+  } else if (mood === 'working') {
+    const left = frame % 2 === 0;
+    add(block(0, 1, left ? 5 : 4, left ? 6 : 5)); add(block(15, 16, left ? 4 : 5, left ? 5 : 6));
+  } else { add(block(0, 1, 4, 5)); add(block(15, 16, 4, 5)); }
+  const closed = ['3,3', '4,3', '12,3', '13,3'];
+  const blinks = mood === 'content' || mood === 'busy';
+  let eyes;
+  if (blink && blinks) eyes = closed;
+  else eyes = {
+    content: block(4, 4, 2, 3, block(12, 12, 2, 3)), busy: block(4, 4, 2, 3, block(12, 12, 2, 3)),
+    happy: ['3,3', '4,2', '5,3', '11,3', '12,2', '13,3'],
+    working: block(4, 4, 3, 4, block(12, 12, 3, 4)),
+    strained: block(3, 4, 2, 3, block(12, 13, 2, 3)),
+    resting: closed,
+    worried: block(5, 5, 1, 2, block(13, 13, 1, 2)),
+    dizzy: ['3,2', '5,2', '4,3', '3,4', '5,4', '11,2', '13,2', '12,3', '11,4', '13,4'],
+    away: block(3, 3, 3, 4, block(11, 11, 3, 4)),
+  }[mood];
+  eyes.forEach(p => body.delete(p));
+  let marks = [];
+  if (mood === 'resting') marks = block(18, 21, 0, 0, block(18, 21, 3, 3, ['20,1', '19,2']));
+  else if (mood === 'worried') marks = block(19, 19, 0, 5, block(19, 19, 7, 8));
+  if ((sweat || mood === 'strained') && !marks.length) marks = ['18,1', '18,2', '19,2', '18,3', '19,3'];
+  return { body: [...body], marks };
+}
+// Draws Clawd into a canvas. fill: 0…1 of his width at full strength, the rest faint (the app's gauge).
+function draw(canvas, { mood = 'content', frame = 0, blink = false, px = 6, color = '#d97757', fill = 1, marks = true, cols = 23 } = {}) {
+  const { body, marks: m } = pixels(mood, frame, blink);
+  const dpr = devicePixelRatio || 1;
+  const w = cols * px, h = 10 * px;
+  canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const edge = fill * 17 * px;
+  for (const p of body) {
+    const [x, y] = p.split(',').map(Number);
+    const rx = x * px;
+    if (mood === 'away') { ctx.globalAlpha = .45; ctx.fillStyle = color; ctx.fillRect(rx, y * px, px, px); continue; }
+    if (rx + px <= edge) { ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.fillRect(rx, y * px, px, px); }
+    else if (rx >= edge) { ctx.globalAlpha = .3; ctx.fillStyle = color; ctx.fillRect(rx, y * px, px, px); }
+    else {
+      ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.fillRect(rx, y * px, edge - rx, px);
+      ctx.globalAlpha = .3; ctx.fillRect(edge, y * px, rx + px - edge, px);
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (marks) for (const p of m) { const [x, y] = p.split(',').map(Number); ctx.fillStyle = color; ctx.fillRect(x * px, y * px, px, px); }
+}
+
+// Every mood animates the way it does in the menu bar: working types, content and busy blink.
+const animated = [];
+let tick = 0;
+function animate(canvas, opts) { animated.push({ canvas, opts }); draw(canvas, opts); }
+if (!reduce) setInterval(() => {
+  tick++;
+  for (const a of animated) {
+    const blink = tick % 12 === (a.opts.phase || 0);
+    draw(a.canvas, { ...a.opts, frame: tick, blink });
+  }
+}, 450);
+
+// Menu bar: white, filling with usage, following the picked mood.
+const barClawd = document.getElementById('bar-clawd');
+const barState = { mood: 'working', px: 1.5, color: '#f5eee6', fill: .64, cols: 23 };
+animate(barClawd, barState);
+const FILL = { content: .32, happy: .04, working: .64, busy: .72, strained: .94, resting: 1, worried: .64, dizzy: .64, away: .64 };
+function pick(mood) {
+  barState.mood = mood; barState.fill = FILL[mood];
+  document.getElementById('bar-pct').textContent = mood === 'away' ? '–' : Math.round(FILL[mood] * 100) + '%';
+  draw(barClawd, barState);
+  document.querySelectorAll('.mood').forEach(el => el.classList.toggle('on', el.dataset.mood === mood));
+}
+
+// Mood cards.
+const grid = document.getElementById('moods');
+MOODS.forEach(([mood, label, trigger], i) => {
+  const b = document.createElement('button');
+  b.className = 'mood reveal'; b.dataset.mood = mood; b.type = 'button';
+  b.innerHTML = `<span class="pic"><canvas class="clawd" aria-hidden="true"></canvas></span><span><b>${label}</b><span>${trigger}</span></span>`;
+  b.addEventListener('click', () => { pick(mood); document.querySelector('.stage').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); });
+  grid.appendChild(b);
+  animate(b.querySelector('canvas'), { mood, px: 4, color: '#d97757', phase: i % 12 });
+});
+document.querySelector('.mood[data-mood="working"]').classList.add('on');
+
+// Ticker of moods (twice, for a seamless loop).
+const ticker = document.getElementById('ticker');
+for (let r = 0; r < 2; r++) MOODS.forEach(([mood, label]) => {
+  const s = document.createElement('span');
+  const c = document.createElement('canvas'); c.className = 'clawd';
+  s.appendChild(c); s.append(label); ticker.appendChild(s);
+  draw(c, { mood, px: 1.5, color: '#75685c' });
+});
+
+// Falling "tokens": tiny clay pixels drifting down behind the hero.
+(() => {
+  const c = document.getElementById('rain');
+  if (!c || reduce) return;
+  const ctx = c.getContext('2d');
+  let w, h, bits = [];
+  const size = () => {
+    const dpr = devicePixelRatio || 1;
+    w = c.clientWidth; h = c.clientHeight;
+    c.width = w * dpr; c.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bits = Array.from({ length: Math.round(w / 14) }, () => ({
+      x: Math.round(Math.random() * w / 4) * 4, y: Math.random() * h, s: Math.random() < .2 ? 4 : 2, v: Math.random() * .4 + .15
+    }));
+  };
+  const step = () => {
+    ctx.clearRect(0, 0, w, h);
+    for (const b of bits) {
+      b.y += b.v;
+      if (b.y > h) { b.y = -4; b.x = Math.round(Math.random() * w / 4) * 4; }
+      ctx.globalAlpha = (b.s === 4 ? .35 : .22) * (1 - b.y / h);
+      ctx.fillStyle = b.s === 4 ? '#d97757' : '#f5eee6';
+      ctx.fillRect(b.x, Math.round(b.y / 2) * 2, b.s, b.s);
+    }
+    requestAnimationFrame(step);
+  };
+  size(); addEventListener('resize', size); step();
+})();
+
+// Session activity lines that change as the work moves along.
+(() => {
+  const lines = {
+    a1: ['Waiting on an agent: Run the checkout test suite', 'Editing CartSummary.tsx', 'Running the checkout tests', 'Plan: step 4 of 6 · Fix the coupon rounding'],
+    a2: ['Run the renewal command with a stripped PATH', 'Reading ClaudeCredentials.swift', 'Building the app', 'Editing UsageAPI.swift'],
+  };
+  const els = { a1: document.getElementById('a1'), a2: document.getElementById('a2') };
+  const t1 = document.getElementById('t1');
+  let i = 0, mins = 3;
+  const show = () => { for (const k in lines) els[k].textContent = lines[k][i % lines[k].length]; };
+  show();
+  if (reduce) return;
+  setInterval(() => { i++; show(); }, 2600);
+  setInterval(() => { mins++; t1.textContent = 'working ' + mins + ' min'; }, 8000);
+})();
+
+// Reveal on scroll.
+(() => {
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }), { threshold: .12 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+})();
+
+// Show the newest version from the appcast. no-cache: Pages lets browsers reuse it for 10 minutes.
+fetch('appcast.xml', { cache: 'no-cache' }).then(r => r.text()).then(t => {
+  const v = new DOMParser().parseFromString(t, 'application/xml').getElementsByTagName('sparkle:shortVersionString')[0];
+  if (v) document.querySelectorAll('.version').forEach(el => el.textContent = 'Version ' + v.textContent);
+}).catch(() => {});
+</script>
+</body>
+</html>

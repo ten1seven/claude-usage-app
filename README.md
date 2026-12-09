@@ -1,6 +1,8 @@
 # Claude Usage
 
-A macOS menu bar app for keeping tabs on your Claude plan's usage limits, built the same way as GitHub Status, Vercel Status and Meili Status.
+**[Download the latest release](https://github.com/ten1seven/claude-usage-app/releases/latest/download/ClaudeUsage.zip)** · [Website](https://ten1seven.github.io/claude-usage-app/)
+
+An unofficial macOS menu bar app for keeping tabs on your Claude plan's usage limits, built the same way as GitHub Status, Vercel Status and Meili Status.
 
 - **Clawd in the menu bar**: the Claude Code character, drawn from the CLI's own pixel art at its true proportions (the CLI's pixels are twice as tall as wide, so each of its rows becomes two square rows). His body fills left to right with the session limit (or the weekly limit, or whichever is higher), and his pose follows the state: calm and blinking now and then, happy for the first 15 minutes of a fresh window, typing while any Claude Code session is working (with a sweat drop past 90%), arms up past 60%, wide-eyed and sweating past 90%, asleep when a limit is used up, looking at a "!" during a Claude incident, dizzy when a refresh fails, and faded when signed out. White by default (black on a light menu bar), or Claude orange or status colors. An optional percentage sits beside him. Every state is in [docs/menubar-states.png](docs/menubar-states.png).
 - **Session**: percent used, when the 5-hour window resets, a tick for how far through the window you are, and where it's heading: "On pace for about 70% by the reset" or "On pace to run out 3:40 PM, 1 hr before it resets".
@@ -10,7 +12,15 @@ A macOS menu bar app for keeping tabs on your Claude plan's usage limits, built 
 - **Claude Code on this Mac**: today, 7 and 30 days of activity from Claude Code's own logs, a cost-per-day chart, and the top models and projects, priced at API list rates as a sense of scale (your plan isn't billed this way).
 - **Messages**: open incidents and maintenance from status.claude.com, a lapsed or soon-to-end Claude Code sign-in, limits at 90% or more, and limits on pace to run out.
 
-SwiftUI `MenuBarExtra`, macOS 14+, no third-party dependencies.
+- **Updates**: Sparkle checks the appcast on the website once a day and installs updates signed with the project's key. A banner in the menu says when one is waiting; Settings has Check for Updates… and the daily-check toggle.
+
+SwiftUI `MenuBarExtra`, macOS 14+, universal (Apple silicon and Intel). The only dependency is [Sparkle](https://sparkle-project.org) for updates.
+
+Not made by, endorsed by or affiliated with Anthropic. Needs Claude Code signed in with a Claude plan.
+
+## Install
+
+Download `ClaudeUsage.zip` from the [latest release](https://github.com/ten1seven/claude-usage-app/releases/latest), unzip it, drag Claude Usage to Applications and open it. It's signed with a Developer ID and notarized by Apple.
 
 ## Build and run
 
@@ -20,7 +30,15 @@ xcodebuild -project ClaudeUsage.xcodeproj -scheme ClaudeUsage -configuration Rel
 open build/DerivedData/Build/Products/Release/ClaudeUsage.app
 ```
 
-`scripts/package.sh` builds a Release copy into `dist/` and zips it. Signing uses the same Apple Development certificate and team as the other status apps.
+`scripts/package.sh` builds a Release copy into `dist/` and zips it, signed with the Apple Development certificate, for local installs. Debug builds and copies run from DerivedData never update themselves.
+
+## Releasing
+
+`scripts/release.sh 1.0.1` bumps the version in `project.yml` (and commits it), builds a universal Release, signs it with Developer ID and hardened runtime (Sparkle's helpers inside out, then the app), notarizes and staples it, checks it with Gatekeeper, and signs the zip for Sparkle. It needs the Developer ID certificate, the `notarytool-profile` notary credential and the Sparkle key (keychain account `claude-usage`) on this Mac. `--dry-run` builds and signs the current version without notarizing or committing.
+
+Then add an `<item>` to `docs/appcast.xml` with the printed `edSignature` and `length`, tag the version, upload `build/release/ClaudeUsage.zip` to a GitHub release with that tag, and push `main`, in that order so the appcast never points at a missing zip. The website (`docs/`, on GitHub Pages) reads the newest version from the appcast. `swift scripts/render-og.swift` re-renders its social preview image.
+
+The Sparkle private key lives only in this Mac's login keychain. Back it up (`generate_keys --account claude-usage -x key.txt`, from `build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin`) and keep it somewhere safe: without it, installed copies can't be updated.
 
 ## Sign-in
 

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(Updater.self) private var updater
     @Environment(\.openURL) private var openURL
     @State private var confirmClear = false
 
@@ -113,6 +114,24 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("Clear History…", role: .destructive) { confirmClear = true }
+                }
+            }
+
+            Section("Updates") {
+                if updater.isAvailable {
+                    Toggle("Check for updates automatically", isOn: Binding(
+                        get: { updater.automaticallyChecks },
+                        set: { updater.automaticallyChecks = $0 }))
+                }
+                HStack {
+                    Text("Version \(Updater.currentVersion)").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check for Updates…") { updater.checkForUpdates() }
+                        .disabled(!updater.canCheckForUpdates)
+                }
+                if !updater.isAvailable {
+                    Text("Updates are off in development builds.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
 
