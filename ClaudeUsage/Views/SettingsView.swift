@@ -99,6 +99,8 @@ struct SettingsView: View {
                 }
                 .onChange(of: model.refreshInterval) { _, _ in model.startPolling() }
                 Toggle("Show active Claude Code sessions", isOn: $model.showSessions)
+                Toggle("Show what each session is doing (includes your latest prompt)", isOn: $model.showSessionActivity)
+                    .disabled(!model.showSessions)
                 Toggle("Show Claude Code activity from this Mac's logs", isOn: $model.showLocalStats)
                 Text("Reads token counts from ~/.claude/projects to show daily activity, models and projects, priced at API rates. Nothing leaves your Mac.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

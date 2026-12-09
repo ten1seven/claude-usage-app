@@ -5,7 +5,7 @@ A macOS menu bar app for keeping tabs on your Claude plan's usage limits, built 
 - **Clawd in the menu bar**: the Claude Code character, drawn from the CLI's own pixel art at its true proportions (the CLI's pixels are twice as tall as wide, so each of its rows becomes two square rows). His body fills left to right with the session limit (or the weekly limit, or whichever is higher), and his pose follows the state: calm and blinking now and then, happy for the first 15 minutes of a fresh window, typing while any Claude Code session is working (with a sweat drop past 90%), arms up past 60%, wide-eyed and sweating past 90%, asleep when a limit is used up, looking at a "!" during a Claude incident, dizzy when a refresh fails, and faded when signed out. White by default (black on a light menu bar), or Claude orange or status colors. An optional percentage sits beside him. Every state is in [docs/menubar-states.png](docs/menubar-states.png).
 - **Session**: percent used, when the 5-hour window resets, a tick for how far through the window you are, and where it's heading: "On pace for about 70% by the reset" or "On pace to run out 3:40 PM, 1 hr before it resets".
 - **Weekly limits**: the all-models weekly limit and any model-specific ones (such as Fable), each with its reset and pace tick; this week's split by surface (Claude Code, Chats, Cowork); and extra usage spend when it's on.
-- **Active sessions**: every Claude Code session running on this Mac (Desktop, terminal, SDK or IDE), working or idle and for how long, with its project, model, cost since it started, and any subagents still running. Checked every 10 seconds.
+- **Active sessions**: every Claude Code session running on this Mac (Desktop, terminal, SDK or IDE), working or idle and for how long, with its project, model, cost since it started, and any subagents still running, plus a line saying what it's doing: for a working session, the step it's on ("Package, reinstall and relaunch", "Editing Clawd.swift", "Waiting on an agent: …") or its task-list step; for an idle one, what you last asked it. Hover for the full prompt and plan step. Checked every 10 seconds; the activity line can be turned off in Settings, since it shows your prompts. Click a Desktop session to open it in Claude (`claude://code/continue?session=local_…`, the link the desktop app's own Spotlight and Dock entries use); hover for a ⋯ menu (or right-click) with Show Folder in Finder, Copy Session ID, for a terminal session Continue a Copy in Claude (`claude://resume`, which imports the conversation and leaves the terminal running), and End Session…, which asks first, then quits the process (SIGTERM, then SIGKILL after 5 seconds). The conversation stays on disk; a terminal session resumes with `claude --resume <id>`.
 - **History**: every refresh that changes something is saved (90 days kept), and charted as the last 24 hours of the session limit or four weeks of the weekly limit, with resets marked.
 - **Claude Code on this Mac**: today, 7 and 30 days of activity from Claude Code's own logs, a cost-per-day chart, and the top models and projects, priced at API list rates as a sense of scale (your plan isn't billed this way).
 - **Messages**: open incidents and maintenance from status.claude.com, a lapsed or soon-to-end Claude Code sign-in, limits at 90% or more, and limits on pace to run out.
@@ -59,7 +59,7 @@ For each limit, the window started at `resets_at` minus its length (5 hours or 7
 | Account and plan | `GET https://api.anthropic.com/api/oauth/profile` (hourly) |
 | Platform status | `GET https://status.claude.com/api/v2/summary.json` |
 | Claude Code activity | `~/.claude/projects/**/*.jsonl` (last 32 days) |
-| Active sessions | `~/.claude/sessions/<pid>.json`, plus each session's log and `subagents/*.meta.json` |
+| Active sessions | `~/.claude/sessions/<pid>.json`, plus each session's log (usage, `last-prompt`, tool calls without a result yet, plan updates) and `subagents/*.meta.json` |
 
 **Caveats**
 
@@ -86,6 +86,12 @@ Render the menu from your real data after the first refresh, printing the model 
 
 ```bash
 dist/ClaudeUsage.app/Contents/MacOS/ClaudeUsage --live-snapshot /tmp/claude-usage-live
+```
+
+End a running session by PID through the same code path as the menu's End Session (it quits the process, so pick a throwaway one):
+
+```bash
+dist/ClaudeUsage.app/Contents/MacOS/ClaudeUsage --end-session <pid>
 ```
 
 ## App icon

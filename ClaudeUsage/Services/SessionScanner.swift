@@ -12,6 +12,8 @@ struct ActiveSession: Identifiable, Equatable {
 
     var id: String
     var pid: Int32
+    /// The desktop app's own id for a session it hosts (`local_…`); nil for terminal and SDK sessions.
+    var hostSessionId: String? = nil
     var name: String
     var cwd: String
     var entrypoint: String
@@ -24,8 +26,24 @@ struct ActiveSession: Identifiable, Equatable {
     var usage: TokenTotals?
     /// Subagents that haven't finished yet.
     var subagents: [Subagent] = []
+    /// What it's doing, from its log.
+    var activity: SessionActivity? = nil
 
     var project: String { (cwd as NSString).lastPathComponent }
+
+    /// Opens this session in the Claude desktop app: the same link its own Spotlight and Dock entries use.
+    var openURL: URL? {
+        guard let host = hostSessionId, host.range(of: #"^local_[A-Za-z0-9-]{1,64}$"#, options: .regularExpression) != nil else { return nil }
+        return URL(string: "claude://code/continue?session=\(host)")
+    }
+
+    /// For a terminal session: the desktop app imports it and continues a copy, leaving the terminal running.
+    var importURL: URL? {
+        guard openURL == nil, entrypoint == "cli",
+              id.range(of: #"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"#, options: .regularExpression) != nil
+        else { return nil }
+        return URL(string: "claude://resume?session=\(id)")
+    }
 
     var source: String {
         switch entrypoint {
@@ -59,6 +77,7 @@ enum SessionScanner {
         var cwd: String?
         var startedAt: Double?
         var entrypoint: String?
+        var hostSessionId: String?
         var kind: String?
         var name: String?
         var status: String?
@@ -73,7 +92,7 @@ enum SessionScanner {
         var finished: Bool?
     }
 
-    static func scan(now: Date = Date()) async -> [ActiveSession] {
+    static func scan(now: Date = Date(), includeActivity: Bool = true) async -> [ActiveSession] {
         var sessions: [String: ActiveSession] = [:]
         for directory in directories {
             let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
@@ -86,7 +105,7 @@ enum SessionScanner {
                 guard pid > 0, isRunning(pid: pid, startedAt: started) else { continue }
                 let since = file.statusUpdatedAt ?? file.updatedAt ?? file.startedAt ?? now.timeIntervalSince1970 * 1000
                 let cwd = file.cwd ?? ""
-                let session = ActiveSession(id: id, pid: pid,
+                let session = ActiveSession(id: id, pid: pid, hostSessionId: file.hostSessionId,
                                             name: file.name.flatMap { $0.isEmpty ? nil : $0 } ?? (cwd as NSString).lastPathComponent,
                                             cwd: cwd, entrypoint: file.entrypoint ?? "",
                                             isBusy: file.status == "busy",
@@ -105,7 +124,11 @@ enum SessionScanner {
             if let directory = found.subagentDirectory {
                 sessions[id]?.subagents = runningSubagents(in: directory, now: now)
             }
+            if includeActivity {
+                sessions[id]?.activity = await SessionActivityTracker.shared.activity(for: found.log)
+            }
         }
+        await SessionActivityTracker.shared.forget(except: Set(usage.values.map(\.log.path)))
 
         return sessions.values.sorted {
             if $0.isBusy != $1.isBusy { return $0.isBusy }

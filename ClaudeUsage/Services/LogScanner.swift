@@ -153,6 +153,8 @@ actor LogScanner {
         var model: String?
         /// `<project>/<session id>/subagents`, when it exists.
         var subagentDirectory: URL?
+        /// The session's own log.
+        var log: URL
     }
 
     /// Where each session's log lives, so it's only searched for once.
@@ -199,7 +201,7 @@ actor LogScanner {
                 latest = cache.files[log.path]?.entries.filter { !$0.model.hasPrefix("<") }.max { $0.time < $1.time }.map { ($0.time, $0.model) }
             }
             let hasSubagents = FileManager.default.fileExists(atPath: subagents.path)
-            result[session.id] = SessionUsage(totals: totals, model: latest?.model, subagentDirectory: hasSubagents ? subagents : nil)
+            result[session.id] = SessionUsage(totals: totals, model: latest?.model, subagentDirectory: hasSubagents ? subagents : nil, log: log)
         }
         self.cache = cache
         return result

@@ -17,6 +17,8 @@ enum DebugModes {
         if let directory = path(after: "--snapshot") { snapshot(to: directory) }
         if let directory = path(after: "--dump") { dump(to: directory) }
         if let directory = path(after: "--live-snapshot") { liveSnapshot(to: directory) }
+        if let index = CommandLine.arguments.firstIndex(of: "--end-session"), CommandLine.arguments.count > index + 1,
+           let pid = Int32(CommandLine.arguments[index + 1]) { endSession(pid: pid) }
     }
 
     private static func snapshot(to directory: URL) {
@@ -123,6 +125,28 @@ enum DebugModes {
         exit(0)
     }
 
+    /// `--end-session <pid>`: ends that session through the same path as the menu's End Session, then exits.
+    private static func endSession(pid: Int32) {
+        let model = AppModel()
+        let deadline = Date().addingTimeInterval(15)
+        while !model.sessions.contains(where: { $0.pid == pid }), Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+        }
+        guard let session = model.sessions.first(where: { $0.pid == pid }) else {
+            print("no running session with pid \(pid)")
+            exit(1)
+        }
+        print("ending \(session.name) [\(session.source)] pid=\(pid)")
+        var done = false
+        Task { @MainActor in
+            let ended = await model.endSession(session)
+            print("ended=\(ended) stillRunning=\(SessionScanner.isRunning(pid: pid, startedAt: session.startedAt)) listed=\(model.sessions.contains { $0.pid == pid })")
+            done = true
+        }
+        while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        exit(0)
+    }
+
     private static func liveSnapshot(to directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         MenuView.maxContentHeight = 4000
@@ -138,6 +162,9 @@ enum DebugModes {
         }
         for session in model.sessions {
             print("session: \(session.isBusy ? "busy" : "idle") \(session.name) [\(session.project) · \(session.source) · \(session.model ?? "-")] cost=\(Formatting.currency(session.usage?.cost ?? 0)) subagents=\(session.subagents.map(\.type))")
+            if let activity = session.activity {
+                print("   step=\(activity.step ?? "-") (\(activity.parallelSteps)) plan=\(activity.planStep ?? "-") \(activity.planProgress.map { "\($0.0)/\($0.1)" } ?? "") prompt=\(activity.prompt.map { String($0.prefix(70)) } ?? "-")")
+            }
         }
         print("auth=\(model.authState) limits=\(model.limits.map { "\($0.id)=\(Formatting.percent($0.fraction))" }) error=\(model.lastError ?? "-") renewError=\(model.renewError ?? "-")")
         if let local = model.local {

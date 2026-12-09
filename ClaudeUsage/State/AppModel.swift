@@ -110,6 +110,13 @@ final class AppModel {
             if showSessions { Task { await scanSessions() } }
         }
     }
+    /// A line under each session saying what it's doing; idle sessions show your latest prompt.
+    var showSessionActivity: Bool {
+        didSet {
+            defaults.set(showSessionActivity, forKey: "showSessionActivity")
+            Task { await scanSessions() }
+        }
+    }
     var showLocalStats: Bool {
         didSet {
             defaults.set(showLocalStats, forKey: "showLocalStats")
@@ -162,6 +169,7 @@ final class AppModel {
         autoRenew = defaults.object(forKey: "autoRenew") as? Bool ?? true
         showLocalStats = defaults.object(forKey: "showLocalStats") as? Bool ?? true
         showSessions = defaults.object(forKey: "showSessions") as? Bool ?? true
+        showSessionActivity = defaults.object(forKey: "showSessionActivity") as? Bool ?? true
         cliPathOverride = defaults.string(forKey: "cliPathOverride") ?? ""
         notifyOnUsage = defaults.object(forKey: "notifyOnUsage") as? Bool ?? true
         alertThresholds = defaults.array(forKey: "alertThresholds") as? [Int] ?? [75, 90, 100]
@@ -323,10 +331,32 @@ final class AppModel {
         }
     }
 
+    /// Ends a session's process: a normal quit (SIGTERM) first, then SIGKILL if it's still running after 5 s.
+    /// The conversation stays on disk. Returns false if the process was already gone or couldn't be signalled.
+    @discardableResult
+    func endSession(_ session: ActiveSession) async -> Bool {
+        guard SessionScanner.isRunning(pid: session.pid, startedAt: session.startedAt) else {
+            await scanSessions()
+            return false
+        }
+        guard kill(session.pid, SIGTERM) == 0 else { return false }
+        sessions.removeAll { $0.id == session.id }
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .milliseconds(250))
+            if !SessionScanner.isRunning(pid: session.pid, startedAt: session.startedAt) { break }
+        }
+        if SessionScanner.isRunning(pid: session.pid, startedAt: session.startedAt) {
+            kill(session.pid, SIGKILL)
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        await scanSessions()
+        return true
+    }
+
     /// Sessions are scanned even with the section hidden: Clawd's working pose depends on them.
     func scanSessions() async {
         guard isLive else { return }
-        let found = await SessionScanner.scan()
+        let found = await SessionScanner.scan(includeActivity: showSessions && showSessionActivity)
         if found != sessions { sessions = found }
     }
 
@@ -655,7 +685,7 @@ final class AppModel {
                                  byProject: [share("storefront", 0.46), share("claude-usage-app", 0.31), share("design-system", 0.15), share("Other", 0.08)],
                                  lastActivity: now.addingTimeInterval(-300), filesScanned: 128)
         model.sessions = [
-            ActiveSession(id: "s1", pid: 1, name: "Checkout redesign", cwd: "/Users/me/Sites/storefront", entrypoint: "claude-desktop",
+            ActiveSession(id: "s1", pid: 1, hostSessionId: "local_sample-1", name: "Checkout redesign", cwd: "/Users/me/Sites/storefront", entrypoint: "claude-desktop",
                           isBusy: true, statusSince: now.addingTimeInterval(-185), startedAt: now.addingTimeInterval(-5_400),
                           model: "claude-opus-5-5", usage: share("", 0.012).totals,
                           subagents: [.init(id: "a1", type: "Explore", description: "Find every caller of the cart API", model: "claude-haiku-5-5"),
@@ -663,10 +693,16 @@ final class AppModel {
             ActiveSession(id: "s2", pid: 2, name: "Token renewal edge cases", cwd: "/Users/me/Sites/claude-usage-app", entrypoint: "cli",
                           isBusy: true, statusSince: now.addingTimeInterval(-40), startedAt: now.addingTimeInterval(-1_800),
                           model: "claude-fable-5-2", usage: share("", 0.004).totals),
-            ActiveSession(id: "s3", pid: 3, name: "Button component audit", cwd: "/Users/me/Sites/design-system", entrypoint: "claude-desktop",
+            ActiveSession(id: "s3", pid: 3, hostSessionId: "local_sample-3", name: "Button component audit", cwd: "/Users/me/Sites/design-system", entrypoint: "claude-desktop",
                           isBusy: false, statusSince: now.addingTimeInterval(-1_500), startedAt: now.addingTimeInterval(-9_000),
                           model: "claude-opus-5-5", usage: share("", 0.006).totals),
         ]
+        model.sessions[0].activity = SessionActivity(prompt: "Redesign the checkout flow to match the new Figma frames and keep the tests green",
+                                                     step: "Waiting on an agent: Run the checkout test suite", parallelSteps: 1,
+                                                     planStep: "Update the cart summary component", planProgress: (3, 6))
+        model.sessions[1].activity = SessionActivity(prompt: "Why does renewal fail when the CLI is installed with nvm?",
+                                                     step: "Run the renewal command with a stripped PATH", parallelSteps: 1)
+        model.sessions[2].activity = SessionActivity(prompt: "Audit every Button variant against the accessibility checklist and list what fails")
         model.historyVersion += 1
         return model
     }
