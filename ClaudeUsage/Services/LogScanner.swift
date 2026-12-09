@@ -118,20 +118,8 @@ actor LogScanner {
                 guard let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]),
                       values.isRegularFile == true,
                       let mtime = values.contentModificationDate?.timeIntervalSince1970, mtime >= cutoff else { continue }
-                let path = url.path
-                seenPaths.insert(path)
-                let size = Int64(values.fileSize ?? 0)
-                var state = cache.files[path] ?? FileState(size: 0, mtime: 0, offset: 0, project: nil, entries: [])
-                if state.size == size && state.mtime == mtime { continue }
-                if size < state.offset {
-                    // Rewritten or truncated: start over.
-                    state = FileState(size: 0, mtime: 0, offset: 0, project: nil, entries: [])
-                }
-                read(url, into: &state)
-                state.size = size
-                state.mtime = mtime
-                state.entries.removeAll { $0.time < cutoff }
-                cache.files[path] = state
+                seenPaths.insert(url.path)
+                update(url, size: Int64(values.fileSize ?? 0), mtime: mtime, cutoff: cutoff, in: &cache)
             }
         }
         // Forget files that were deleted or have aged out.
@@ -139,6 +127,102 @@ actor LogScanner {
         self.cache = cache
         saveCache(cache)
         return aggregate(cache, now: now)
+    }
+
+    /// Reads whatever was appended to one file since the last pass.
+    private func update(_ url: URL, size: Int64, mtime: Double, cutoff: Double, in cache: inout Cache) {
+        let path = url.path
+        var state = cache.files[path] ?? FileState(size: 0, mtime: 0, offset: 0, project: nil, entries: [])
+        if state.size == size && state.mtime == mtime { return }
+        if size < state.offset {
+            // Rewritten or truncated: start over.
+            state = FileState(size: 0, mtime: 0, offset: 0, project: nil, entries: [])
+        }
+        read(url, into: &state)
+        state.size = size
+        state.mtime = mtime
+        state.entries.removeAll { $0.time < cutoff }
+        cache.files[path] = state
+    }
+
+    // MARK: Active sessions
+
+    struct SessionUsage {
+        var totals: TokenTotals
+        /// The model of the latest reply in the session's own log (not its subagents').
+        var model: String?
+        /// `<project>/<session id>/subagents`, when it exists.
+        var subagentDirectory: URL?
+    }
+
+    /// Where each session's log lives, so it's only searched for once.
+    private var sessionLogs: [String: URL] = [:]
+
+    /// Usage for running sessions since each started, from their own logs and their subagents' logs. Only
+    /// these files are brought up to date, reading just what was appended, so it's cheap to call often; the
+    /// cache is saved with the next full scan.
+    func sessionUsage(_ sessions: [(id: String, since: Date)]) -> [String: SessionUsage] {
+        var cache = loadCache()
+        let cutoff = Date().timeIntervalSince1970 - Self.retention
+        var result: [String: SessionUsage] = [:]
+
+        for session in sessions {
+            guard let log = locateLog(session.id) else { continue }
+            let subagents = log.deletingPathExtension().appendingPathComponent("subagents", isDirectory: true)
+            var files = [log]
+            if let children = try? FileManager.default.contentsOfDirectory(at: subagents, includingPropertiesForKeys: nil) {
+                files += children.filter { $0.pathExtension == "jsonl" }
+            }
+            for url in files {
+                guard let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]),
+                      let mtime = values.contentModificationDate?.timeIntervalSince1970 else { continue }
+                update(url, size: Int64(values.fileSize ?? 0), mtime: mtime, cutoff: cutoff, in: &cache)
+            }
+
+            // Count each message once, and only what happened since this process started: a resumed
+            // session's log begins with copies of the earlier conversation.
+            let since = session.since.timeIntervalSince1970 - 5
+            var seen = Set<String>()
+            var totals = TokenTotals()
+            var latest: (time: Double, model: String)?
+            for url in files {
+                for entry in cache.files[url.path]?.entries ?? [] where entry.time >= since {
+                    guard seen.insert(entry.key).inserted else { continue }
+                    totals += Pricing.totals(for: entry)
+                    if url == log, !entry.model.hasPrefix("<"), entry.time > (latest?.time ?? 0) {
+                        latest = (entry.time, entry.model)
+                    }
+                }
+            }
+            if latest == nil {
+                // Nothing since it started (a resumed session that hasn't replied yet): the log's last model.
+                latest = cache.files[log.path]?.entries.filter { !$0.model.hasPrefix("<") }.max { $0.time < $1.time }.map { ($0.time, $0.model) }
+            }
+            let hasSubagents = FileManager.default.fileExists(atPath: subagents.path)
+            result[session.id] = SessionUsage(totals: totals, model: latest?.model, subagentDirectory: hasSubagents ? subagents : nil)
+        }
+        self.cache = cache
+        return result
+    }
+
+    private func locateLog(_ id: String) -> URL? {
+        if let known = sessionLogs[id], FileManager.default.fileExists(atPath: known.path) { return known }
+        let name = "\(id).jsonl"
+        if let cached = cache?.files.keys.first(where: { $0.hasSuffix("/" + name) }) {
+            sessionLogs[id] = URL(fileURLWithPath: cached)
+            return sessionLogs[id]
+        }
+        for root in Self.roots {
+            let projects = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+            for project in projects {
+                let candidate = project.appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: candidate.path) {
+                    sessionLogs[id] = candidate
+                    return candidate
+                }
+            }
+        }
+        return nil
     }
 
     // MARK: Reading

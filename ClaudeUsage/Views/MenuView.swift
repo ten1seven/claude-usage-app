@@ -36,6 +36,10 @@ struct MenuView: View {
                         if model.hasUsage {
                             LimitsSection()
                             CardHairline()
+                            if model.showSessions, !model.sessions.isEmpty {
+                                SessionsSection()
+                                CardHairline()
+                            }
                             HistorySection()
                             CardHairline()
                         } else {

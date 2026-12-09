@@ -2,9 +2,10 @@
 
 A macOS menu bar app for keeping tabs on your Claude plan's usage limits, built the same way as GitHub Status, Vercel Status and Meili Status.
 
-- **Menu bar gauges**: a small dial and two stacked bars, the 5-hour session on top and the weekly limit below, plus an optional percentage (session, weekly, or whichever is highest). It turns into a warning sign during a Claude outage or when a limit is used up, and dims when the numbers are stale.
+- **Clawd in the menu bar**: the Claude Code character, drawn from the CLI's own pixel art. His body fills left to right with the session limit (or the weekly limit, or whichever is higher), and his pose follows the state: calm, arms up past 60%, wide-eyed past 90%, asleep when a limit is used up, looking at a "!" during a Claude incident, and faded when the numbers are stale. White by default (black on a light menu bar), or Claude orange or status colors. An optional percentage sits beside him.
 - **Session**: percent used, when the 5-hour window resets, a tick for how far through the window you are, and where it's heading: "On pace for about 70% by the reset" or "On pace to run out 3:40 PM, 1 hr before it resets".
 - **Weekly limits**: the all-models weekly limit and any model-specific ones (such as Fable), each with its reset and pace tick; this week's split by surface (Claude Code, Chats, Cowork); and extra usage spend when it's on.
+- **Active sessions**: every Claude Code session running on this Mac (Desktop, terminal, SDK or IDE), working or idle and for how long, with its project, model, cost since it started, and any subagents still running. Checked every 10 seconds.
 - **History**: every refresh that changes something is saved (90 days kept), and charted as the last 24 hours of the session limit or four weeks of the weekly limit, with resets marked.
 - **Claude Code on this Mac**: today, 7 and 30 days of activity from Claude Code's own logs, a cost-per-day chart, and the top models and projects, priced at API list rates as a sense of scale (your plan isn't billed this way).
 - **Messages**: open incidents and maintenance from status.claude.com, a lapsed or soon-to-end Claude Code sign-in, limits at 90% or more, and limits on pace to run out.
@@ -58,11 +59,13 @@ For each limit, the window started at `resets_at` minus its length (5 hours or 7
 | Account and plan | `GET https://api.anthropic.com/api/oauth/profile` (hourly) |
 | Platform status | `GET https://status.claude.com/api/v2/summary.json` |
 | Claude Code activity | `~/.claude/projects/**/*.jsonl` (last 32 days) |
+| Active sessions | `~/.claude/sessions/<pid>.json`, plus each session's log and `subagents/*.meta.json` |
 
 **Caveats**
 
 - The OAuth usage endpoint isn't publicly documented. The app uses the generic `limits` array when it's there (it carries model-scoped weekly limits and severities) and falls back to `five_hour` / `seven_day` / `seven_day_opus` / `seven_day_sonnet`. Decoding is lenient so new fields don't break it.
 - Claude Code writes one log line per content block of a reply, and resumed sessions copy earlier messages into a new file, so lines are de-duplicated by message id and request id and counted at their earliest timestamp. Parsed entries are cached in `~/Library/Application Support/ClaudeUsage/log-cache.plist` with each file's read offset, so a refresh reads only what was appended. The first scan of a busy month takes about 15 seconds; later ones take well under a second.
+- Each running Claude Code process keeps `~/.claude/sessions/<pid>.json` up to date with its name, folder and busy or idle status. That format is internal to Claude Code too, so it's decoded leniently; a file is skipped unless its process is still running and started when the session says it did, so leftover files and reused PIDs don't show up.
 - Prices (per million tokens, cache writes at 1.25x input for 5 minutes and 2x for 1 hour) are hard-coded in `LogScanner.swift`. Models with no known price are left out of the cost and noted under the section.
 
 ## Debugging

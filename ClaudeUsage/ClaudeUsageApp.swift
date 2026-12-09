@@ -42,10 +42,16 @@ struct MenuBarLabel: View {
         .help(tooltip)
     }
 
+    private var sessionLine: [String] {
+        let working = model.sessions.filter(\.isBusy).count
+        guard !model.sessions.isEmpty else { return [] }
+        return ["Claude Code: \(working) working, \(model.sessions.count - working) idle"]
+    }
+
     private var tooltip: String {
         let mood = "Clawd: \(Clawd.mood(for: model).label)"
         return ([mood] + model.limits.map { limit in
             "\(limit.title) \(Formatting.percent(limit.fraction))" + (limit.resetsAt.map { " · resets \(Formatting.resetTime($0))" } ?? "")
-        }).joined(separator: "\n")
+        } + sessionLine).joined(separator: "\n")
     }
 }

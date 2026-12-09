@@ -97,6 +97,7 @@ struct SettingsView: View {
                     Text("15 minutes").tag(900)
                 }
                 .onChange(of: model.refreshInterval) { _, _ in model.startPolling() }
+                Toggle("Show active Claude Code sessions", isOn: $model.showSessions)
                 Toggle("Show Claude Code activity from this Mac's logs", isOn: $model.showLocalStats)
                 Text("Reads token counts from ~/.claude/projects to show daily activity, models and projects, priced at API rates. Nothing leaves your Mac.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

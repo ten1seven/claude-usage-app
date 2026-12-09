@@ -66,6 +66,8 @@ final class AppModel {
     var credential: ClaudeCredential?
     var status: StatusPageSummary?
     var local: LocalStats?
+    /// Claude Code sessions running on this Mac.
+    var sessions: [ActiveSession] = []
     let history: HistoryStore
     /// Bumped when history changes, so views reading `history` (a plain class) redraw.
     private(set) var historyVersion = 0
@@ -92,6 +94,12 @@ final class AppModel {
     /// Clawd's body fills left to right with the limit the menu bar follows.
     var fillClawd: Bool { didSet { defaults.set(fillClawd, forKey: "fillClawd") } }
     var autoRenew: Bool { didSet { defaults.set(autoRenew, forKey: "autoRenew") } }
+    var showSessions: Bool {
+        didSet {
+            defaults.set(showSessions, forKey: "showSessions")
+            if showSessions { Task { await scanSessions() } } else { sessions = [] }
+        }
+    }
     var showLocalStats: Bool {
         didSet {
             defaults.set(showLocalStats, forKey: "showLocalStats")
@@ -124,6 +132,7 @@ final class AppModel {
     /// Alert key → when it was sent, so each alert fires once per window.
     private var notified: [String: Double]
     private var pollTask: Task<Void, Never>?
+    private var sessionTask: Task<Void, Never>?
     private var lastRenewAttempt: Date?
     private var lastProfileFetch: Date?
     private var lastScan: Date?
@@ -140,6 +149,7 @@ final class AppModel {
         fillClawd = defaults.object(forKey: "fillClawd") as? Bool ?? true
         autoRenew = defaults.object(forKey: "autoRenew") as? Bool ?? true
         showLocalStats = defaults.object(forKey: "showLocalStats") as? Bool ?? true
+        showSessions = defaults.object(forKey: "showSessions") as? Bool ?? true
         cliPathOverride = defaults.string(forKey: "cliPathOverride") ?? ""
         notifyOnUsage = defaults.object(forKey: "notifyOnUsage") as? Bool ?? true
         alertThresholds = defaults.array(forKey: "alertThresholds") as? [Int] ?? [75, 90, 100]
@@ -283,6 +293,21 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(self.refreshInterval))
             }
         }
+        // Session files are a handful of small local reads, so they're checked far more often than the API.
+        sessionTask?.cancel()
+        sessionTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.scanSessions()
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
+    func scanSessions() async {
+        guard isLive, showSessions else { return }
+        let found = await SessionScanner.scan()
+        if found != sessions { sessions = found }
     }
 
     func refresh() async {
@@ -588,6 +613,19 @@ final class AppModel {
                                  byModel: [share("Opus 5.5", 0.82), share("Fable 5.2", 0.15), share("Haiku 5.5", 0.03)],
                                  byProject: [share("storefront", 0.46), share("claude-usage-app", 0.31), share("design-system", 0.15), share("Other", 0.08)],
                                  lastActivity: now.addingTimeInterval(-300), filesScanned: 128)
+        model.sessions = [
+            ActiveSession(id: "s1", pid: 1, name: "Checkout redesign", cwd: "/Users/me/Sites/storefront", entrypoint: "claude-desktop",
+                          isBusy: true, statusSince: now.addingTimeInterval(-185), startedAt: now.addingTimeInterval(-5_400),
+                          model: "claude-opus-5-5", usage: share("", 0.012).totals,
+                          subagents: [.init(id: "a1", type: "Explore", description: "Find every caller of the cart API", model: "claude-haiku-5-5"),
+                                      .init(id: "a2", type: "general-purpose", description: "Run the checkout test suite", model: "claude-sonnet-5-5")]),
+            ActiveSession(id: "s2", pid: 2, name: "Token renewal edge cases", cwd: "/Users/me/Sites/claude-usage-app", entrypoint: "cli",
+                          isBusy: true, statusSince: now.addingTimeInterval(-40), startedAt: now.addingTimeInterval(-1_800),
+                          model: "claude-fable-5-2", usage: share("", 0.004).totals),
+            ActiveSession(id: "s3", pid: 3, name: "Button component audit", cwd: "/Users/me/Sites/design-system", entrypoint: "claude-desktop",
+                          isBusy: false, statusSince: now.addingTimeInterval(-1_500), startedAt: now.addingTimeInterval(-9_000),
+                          model: "claude-opus-5-5", usage: share("", 0.006).totals),
+        ]
         model.historyVersion += 1
         return model
     }

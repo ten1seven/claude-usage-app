@@ -88,6 +88,14 @@ enum DebugModes {
         while (model.lastRefresh == nil || model.isRefreshing || model.isScanning || (model.showLocalStats && model.local == nil && model.authState == .ok)), Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.25))
         }
+        // The session poll starts with the first refresh; give it a moment to report.
+        let sessionDeadline = Date().addingTimeInterval(5)
+        while model.showSessions, model.sessions.isEmpty, Date() < sessionDeadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+        }
+        for session in model.sessions {
+            print("session: \(session.isBusy ? "busy" : "idle") \(session.name) [\(session.project) · \(session.source) · \(session.model ?? "-")] cost=\(Formatting.currency(session.usage?.cost ?? 0)) subagents=\(session.subagents.map(\.type))")
+        }
         print("auth=\(model.authState) limits=\(model.limits.map { "\($0.id)=\(Formatting.percent($0.fraction))" }) error=\(model.lastError ?? "-") renewError=\(model.renewError ?? "-")")
         if let local = model.local {
             print("local: files=\(local.filesScanned) today=\(Formatting.currency(local.today.cost)) 30d=\(Formatting.currency(local.last30.cost)) models=\(local.byModel.map(\.name))")
