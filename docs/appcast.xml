@@ -3,6 +3,23 @@
   <channel>
     <title>Claude Usage Updates</title>
     <item>
+      <title>Version 1.1.0</title>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 09 Dec 2026 13:24:51 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Energy.</strong> A rough estimate of the electricity behind your Claude Code tokens for today, 7 or 30 days, with everyday comparisons: running a home, charging a phone, driving an electric car. Turn it off in Settings.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/claude-usage-app/releases/download/v1.1.0/ClaudeUsage.zip"
+        sparkle:edSignature="n70VlHdBiAH3CqFWf+pqhAQi5RbHGkT3i6pVpBgfyW8K4feJOtLZIx983ZjMIcopF7Fbm/yBaOk8Eau8Hr+8Bg=="
+        length="3191922"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.0.0</title>
       <sparkle:version>2</sparkle:version>
       <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
