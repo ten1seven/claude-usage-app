@@ -10,6 +10,7 @@ An unofficial macOS menu bar app for keeping tabs on your Claude plan's usage li
 - **Active sessions**: every Claude Code session running on this Mac (Desktop, terminal, SDK or IDE), working or idle and for how long, with its project, model, cost since it started, and any subagents still running, plus a line saying what it's doing: for a working session, the step it's on ("Package, reinstall and relaunch", "Editing Clawd.swift", "Waiting on an agent: …") or its task-list step; for an idle one, what you last asked it. Hover for the full prompt and plan step. Checked every 10 seconds; the activity line can be turned off in Settings, since it shows your prompts. Click a Desktop session to open it in Claude (`claude://code/continue?session=local_…`, the link the desktop app's own Spotlight and Dock entries use); hover for a ⋯ menu (or right-click) with Show Folder in Finder, Copy Session ID, for a terminal session Continue a Copy in Claude (`claude://resume`, which imports the conversation and leaves the terminal running), and End Session…, which asks first, then quits the process (SIGTERM, then SIGKILL after 5 seconds). The conversation stays on disk; a terminal session resumes with `claude --resume <id>`.
 - **History**: every refresh that changes something is saved (90 days kept), and charted as the last 24 hours of the session limit or four weeks of the weekly limit, with resets marked.
 - **Claude Code on this Mac**: today, 7 and 30 days of activity from Claude Code's own logs, a cost-per-day chart, and the top models and projects, priced at API list rates as a sense of scale (your plan isn't billed this way).
+- **Energy**: a rough estimate of the electricity behind those tokens for today, 7 or 30 days ("≈ 2,258 kJ, 630 Wh"), with everyday comparisons sized to the amount: running an average home for 31 minutes, charging a phone 42 times, driving an electric car 2 miles. See [How energy is estimated](#how-energy-is-estimated); it can be turned off in Settings.
 - **Messages**: open incidents and maintenance from status.claude.com, a lapsed or soon-to-end Claude Code sign-in, limits at 90% or more, and limits on pace to run out.
 
 - **Updates**: Sparkle checks the appcast on the website once a day and installs updates signed with the project's key. A banner in the menu says when one is waiting; Settings has Check for Updates… and the daily-check toggle.
@@ -68,6 +69,18 @@ Each fires once per window. There's also an alert for new status.claude.com inci
 ## How pace works
 
 For each limit, the window started at `resets_at` minus its length (5 hours or 7 days). The rate is how much it filled over the last hour (session) or day (weekly), from saved history, or since the window started when there isn't enough history yet. Nothing is projected until 20 minutes into a session or 12 hours into a week.
+
+## How energy is estimated
+
+Anthropic doesn't publish energy per token, so the figures in `Energy.swift` are order-of-magnitude estimates from public numbers for large models on modern GPUs, including data-center overhead: Epoch AI put a typical ~500-token chatbot reply at about 0.3 Wh, and Google measured a median Gemini prompt at 0.24 Wh. That's about 2 J per generated token. Reading input is batched and much cheaper per token, and a cache read skips most of that work, so the ratios follow the API's price ratios:
+
+| Tokens | Joules each (Opus, Fable) |
+| --- | --- |
+| Output | 2 |
+| Input and cache writes | 0.4 |
+| Cache reads | 0.04 |
+
+Sonnet counts at half that and Haiku at a fifth. Comparisons use an average US home at 1.2 kW (about 10,500 kWh a year), 15 Wh to fill a phone, 3.3 miles (5.3 km) per kWh for an electric car, 0.1 kWh to boil a full kettle, a 1,100 W microwave, a 10 W LED bulb and 105 kcal in a banana; the menu shows the first three that read naturally for the amount.
 
 ## Where the data comes from
 

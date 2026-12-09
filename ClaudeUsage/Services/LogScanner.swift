@@ -8,6 +8,8 @@ struct TokenTotals: Equatable, Codable {
     var cacheWrite1h = 0
     var cacheRead = 0
     var cost = 0.0
+    /// Estimated joules of electricity (see `Energy`).
+    var energy = 0.0
     /// Tokens from models with no known price (left out of `cost`).
     var unpriced = 0
     var requests = 0
@@ -25,7 +27,7 @@ struct TokenTotals: Equatable, Codable {
     static func += (a: inout Self, b: Self) {
         a.input += b.input; a.output += b.output
         a.cacheWrite5m += b.cacheWrite5m; a.cacheWrite1h += b.cacheWrite1h; a.cacheRead += b.cacheRead
-        a.cost += b.cost; a.unpriced += b.unpriced; a.requests += b.requests
+        a.cost += b.cost; a.energy += b.energy; a.unpriced += b.unpriced; a.requests += b.requests
     }
 }
 
@@ -388,6 +390,8 @@ enum Pricing {
     static func totals(for entry: LogScanner.Entry) -> TokenTotals {
         var totals = TokenTotals(input: entry.input, output: entry.output, cacheWrite5m: entry.cacheWrite5m,
                                  cacheWrite1h: entry.cacheWrite1h, cacheRead: entry.cacheRead, requests: 1)
+        totals.energy = Energy.joules(input: entry.input, output: entry.output, cacheWrite: entry.cacheWrite5m + entry.cacheWrite1h,
+                                      cacheRead: entry.cacheRead, model: entry.model)
         if let rate = rate(for: entry.model) {
             let perToken = 1.0 / 1_000_000
             totals.cost = (Double(entry.input) * rate.input

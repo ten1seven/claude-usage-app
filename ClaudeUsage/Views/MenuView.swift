@@ -380,6 +380,10 @@ struct LocalSection: View {
                             accent: GaugeStyle.brand, label: "API-equivalent cost per day")
                     .cardPanel(cornerRadius: 14, padding: 12)
 
+                if model.showEnergy {
+                    EnergyPanel(local: local)
+                }
+
                 if !local.byModel.isEmpty {
                     shares("Models", local.byModel.prefix(3), total: local.last30)
                 }
@@ -412,6 +416,88 @@ struct LocalSection: View {
                          color: GaugeStyle.brand.opacity(0.85))
             }
         }
+        .cardPanel(cornerRadius: 14, padding: 14)
+    }
+}
+
+/// Roughly how much electricity Claude Code's requests took, and everyday things that use as much.
+struct EnergyPanel: View {
+    let local: LocalStats
+    @AppStorage("energyRange") private var range = "today"
+
+    private var totals: TokenTotals {
+        switch range {
+        case "7": return local.last7
+        case "30": return local.last30
+        default: return local.today
+        }
+    }
+
+    private var period: String {
+        switch range {
+        case "7": return "In the last 7 days"
+        case "30": return "In the last 30 days"
+        default: return "Today"
+        }
+    }
+
+    var body: some View {
+        let totals = totals
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Energy")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(CardTheme.secondary)
+                Spacer()
+                Picker("", selection: $range) {
+                    Text("Today").tag("today")
+                    Text("7 days").tag("7")
+                    Text("30 days").tag("30")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.mini)
+                .fixedSize()
+            }
+            if totals.energy > 0 {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("≈ \(Energy.format(totals.energy))")
+                            .font(.system(size: 20, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                        Text(Energy.formatElectric(totals.energy))
+                            .font(.system(size: 12))
+                            .foregroundStyle(CardTheme.secondary)
+                    }
+                    Text("\(period) you've used \(Formatting.tokens(totals.fresh)) tokens. That's about as much electricity as:")
+                        .font(.system(size: 11))
+                        .foregroundStyle(CardTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .help("\(Formatting.tokens(totals.output)) output, \(Formatting.tokens(totals.input + totals.cacheWrite5m + totals.cacheWrite1h)) input and cache-write, and \(Formatting.tokens(totals.cacheRead)) cache-read tokens. Generating output takes the most energy per token; cache reads the least.")
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(Energy.analogies(for: totals.energy)) { analogy in
+                        HStack(spacing: 8) {
+                            Image(systemName: analogy.symbol)
+                                .font(.system(size: 11))
+                                .foregroundStyle(GaugeStyle.brand)
+                                .frame(width: 16)
+                            Text(analogy.text)
+                                .font(.system(size: 12))
+                        }
+                    }
+                }
+            } else {
+                Text("No Claude Code requests \(range == "today" ? "yet today" : "in this period").")
+                    .font(.system(size: 11))
+                    .foregroundStyle(CardTheme.secondary)
+            }
+            Text("A rough estimate from public per-token figures for large models, including data-center overhead. Anthropic doesn't publish energy use, so treat it as a sense of scale.")
+                .font(.system(size: 10))
+                .foregroundStyle(CardTheme.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .cardPanel(cornerRadius: 14, padding: 14)
     }
 }

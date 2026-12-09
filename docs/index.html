@@ -208,6 +208,15 @@
   .row .act::before { content: "▶ "; color: var(--clay); font-size: 11px; }
   .row .act.prompt::before { content: "❝ "; color: var(--faint); }
 
+  /* energy panel demo */
+  .energy .head { display: flex; align-items: baseline; gap: 10px; padding: 4px 4px 2px; }
+  .energy .head b { font: 800 40px/1 var(--round); letter-spacing: -.02em; }
+  .energy .head span { color: var(--faint); font-size: 15px; }
+  .energy .lead { color: var(--muted); font-size: 14.5px; margin: 10px 4px 6px; }
+  .energy .row { display: flex; align-items: center; gap: 12px; }
+  .energy .row .k { flex: none; width: 22px; text-align: center; font-size: 17px; }
+  .energy .note { color: var(--faint); font-size: 12.5px; margin: 10px 4px 0; }
+
   .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 32px; }
   .stat { border: 1px solid var(--line); border-radius: 16px; padding: 18px; background: var(--card); }
   .stat b { display: block; font: 800 34px/1 var(--round); letter-spacing: -.02em; }
@@ -390,6 +399,29 @@
         <div class="stat"><b>10 sec</b><span>between session checks</span></div>
         <div class="stat"><b>$0</b><span>free and open source</span></div>
       </div>
+    </div>
+  </div>
+</section>
+
+<section id="energy">
+  <div class="split">
+    <div>
+      <p class="kicker reveal">Tokens, in kilowatt-hours</p>
+      <h2 class="reveal">What does a day of Claude Code take?</h2>
+      <p class="sub reveal">A rough estimate of the electricity behind your tokens, for today, the week or the month, next to
+        everyday things that use as much: running a home, charging a phone, driving an electric car.</p>
+      <ul class="list reveal">
+        <li><span class="k">⚡</span><span><strong>Weighted by work:</strong> generating output takes the most energy per token, cache reads the least, and smaller models less than large ones.</span></li>
+        <li><span class="k">≈</span><span><strong>A sense of scale, not a meter:</strong> Anthropic doesn't publish energy use, so it's built from public per-token estimates. The figures are all in the README.</span></li>
+      </ul>
+    </div>
+    <div class="term energy reveal" aria-label="Example energy panel: about 2,258 kilojoules today, roughly running an average home for 31 minutes">
+      <div class="head"><b>≈ 2,258 kJ</b><span>630 Wh</span></div>
+      <p class="lead">Today you've used 1.73M tokens. That's about as much electricity as:</p>
+      <div class="row"><span class="k">🏠</span><span>Running an average home for 31 min</span></div>
+      <div class="row"><span class="k">📱</span><span>Charging a phone 42 times</span></div>
+      <div class="row"><span class="k">🚗</span><span>Driving an electric car 2 miles</span></div>
+      <p class="note">Sample data. A rough estimate including data-center overhead.</p>
     </div>
   </div>
 </section>

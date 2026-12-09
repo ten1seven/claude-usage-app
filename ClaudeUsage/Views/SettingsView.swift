@@ -105,6 +105,8 @@ struct SettingsView: View {
                 Toggle("Show Claude Code activity from this Mac's logs", isOn: $model.showLocalStats)
                 Text("Reads token counts from ~/.claude/projects to show daily activity, models and projects, priced at API rates. Nothing leaves your Mac.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Toggle("Estimate the energy behind those tokens", isOn: $model.showEnergy)
+                    .disabled(!model.showLocalStats)
                 Toggle("Launch at login", isOn: $model.launchAtLogin)
                 if let error = model.launchAtLoginError {
                     Text(error).font(.caption).foregroundStyle(.red)

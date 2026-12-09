@@ -123,6 +123,8 @@ final class AppModel {
             if showLocalStats { Task { await scanLogs(force: true) } } else { local = nil }
         }
     }
+    /// Estimated electricity behind Claude Code's requests, with everyday comparisons.
+    var showEnergy: Bool { didSet { defaults.set(showEnergy, forKey: "showEnergy") } }
     var cliPathOverride: String {
         didSet {
             defaults.set(cliPathOverride, forKey: "cliPathOverride")
@@ -169,6 +171,7 @@ final class AppModel {
         autoRenew = defaults.object(forKey: "autoRenew") as? Bool ?? true
         showLocalStats = defaults.object(forKey: "showLocalStats") as? Bool ?? true
         showSessions = defaults.object(forKey: "showSessions") as? Bool ?? true
+        showEnergy = defaults.object(forKey: "showEnergy") as? Bool ?? true
         showSessionActivity = defaults.object(forKey: "showSessionActivity") as? Bool ?? true
         cliPathOverride = defaults.string(forKey: "cliPathOverride") ?? ""
         notifyOnUsage = defaults.object(forKey: "notifyOnUsage") as? Bool ?? true
@@ -671,12 +674,14 @@ final class AppModel {
             var totals = TokenTotals(input: Int(scale * 9_000), output: output, cacheWrite5m: 0, cacheWrite1h: Int(scale * 2_400_000),
                                      cacheRead: Int(scale * 48_000_000), requests: Int(scale * 900))
             totals.cost = Double(totals.input) * 4e-6 + Double(output) * 20e-6 + Double(totals.cacheWrite1h) * 8e-6 + Double(totals.cacheRead) * 0.2e-6
+            totals.energy = Energy.joules(input: totals.input, output: output, cacheWrite: totals.cacheWrite1h,
+                                          cacheRead: totals.cacheRead, model: "claude-opus-5-5")
             return LocalStats.Day(date: date, totals: totals)
         }
         let total = days.reduce(TokenTotals(), { $0 + $1.totals })
         func share(_ name: String, _ part: Double) -> LocalStats.Share {
             var totals = total
-            totals.cost *= part; totals.output = Int(Double(totals.output) * part); totals.input = Int(Double(totals.input) * part)
+            totals.cost *= part; totals.energy *= part; totals.output = Int(Double(totals.output) * part); totals.input = Int(Double(totals.input) * part)
             totals.cacheWrite1h = Int(Double(totals.cacheWrite1h) * part); totals.cacheRead = Int(Double(totals.cacheRead) * part)
             return LocalStats.Share(name: name, totals: totals)
         }
