@@ -3,6 +3,25 @@
   <channel>
     <title>Claude Usage Updates</title>
     <item>
+      <title>Version 1.2.0</title>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>1.2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 10 Dec 2026 07:27:49 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Footprint: energy and water.</strong> The Energy panel now shows the estimated cooling water behind your tokens next to the electricity.</li>
+          <li><strong>More comparisons, picked at random.</strong> 18 for energy and 12 for water, from charging a laptop to brewing coffee. Each time you open the menu you get a fresh pick from those that fit.</li>
+          <li><strong>Caveats in Settings.</strong> How it's estimated, and a switch to hide the panel, are now in a Footprint section in Settings.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/claude-usage-app/releases/download/v1.2.0/ClaudeUsage.zip"
+        sparkle:edSignature="hSCV4bcVVH/EG0TnssQX+XQ1kJ25BT5EefBeTmKtj82qjhuDJ0MLbxUCbH/h1fL/8aOqdZlupeA9qoeFwSzSAw=="
+        length="3241111"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.1.1</title>
       <sparkle:version>4</sparkle:version>
       <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
