@@ -381,7 +381,7 @@ struct LocalSection: View {
                     .cardPanel(cornerRadius: 14, padding: 12)
 
                 if model.showEnergy {
-                    EnergyPanel(local: local)
+                    FootprintPanel(local: local)
                 }
 
                 if !local.byModel.isEmpty {
@@ -421,9 +421,13 @@ struct LocalSection: View {
 }
 
 /// Roughly how much electricity Claude Code's requests took, and everyday things that use as much.
-struct EnergyPanel: View {
+/// The estimated electricity and cooling water behind Claude Code's tokens. How it's estimated, and the
+/// caveats, are in Settings next to the switch that hides it.
+struct FootprintPanel: View {
     let local: LocalStats
     @AppStorage("energyRange") private var range = "today"
+    /// Which comparisons show, out of those that fit: new each time the menu opens, steady while it's open.
+    @State private var seed = UInt64.random(in: .min ... .max)
 
     private var totals: TokenTotals {
         switch range {
@@ -435,17 +439,18 @@ struct EnergyPanel: View {
 
     private var period: String {
         switch range {
-        case "7": return "In the last 7 days"
-        case "30": return "In the last 30 days"
-        default: return "Today"
+        case "7": return "in the last 7 days"
+        case "30": return "in the last 30 days"
+        default: return "today"
         }
     }
 
     var body: some View {
         let totals = totals
+        let liters = Energy.coolingLiters(forJoules: totals.energy)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Energy")
+                Text("Footprint")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(CardTheme.secondary)
                 Spacer()
@@ -460,44 +465,56 @@ struct EnergyPanel: View {
                 .fixedSize()
             }
             if totals.energy > 0 {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("≈ \(Energy.format(totals.energy))")
-                            .font(.system(size: 20, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                        Text(Energy.formatElectric(totals.energy))
-                            .font(.system(size: 12))
-                            .foregroundStyle(CardTheme.secondary)
-                    }
-                    Text("\(period) you've used \(Formatting.tokens(totals.fresh)) tokens. That's about as much electricity as:")
-                        .font(.system(size: 11))
-                        .foregroundStyle(CardTheme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: 12) {
+                    figure("≈ \(Energy.formatElectric(totals.energy))", "electricity", color: .primary)
+                        .help("About \(Energy.format(totals.energy)). \(Formatting.tokens(totals.output)) output, \(Formatting.tokens(totals.input + totals.cacheWrite5m + totals.cacheWrite1h)) input and cache-write, and \(Formatting.tokens(totals.cacheRead)) cache-read tokens. Generating output takes the most energy per token; cache reads the least.")
+                    figure("≈ \(Energy.formatWater(liters))", "cooling water", color: GaugeStyle.water)
+                        .help("Water evaporated cooling the data center. Counting the water power plants use to make the electricity, it's roughly 3 to 5 times as much.")
                 }
-                .help("\(Formatting.tokens(totals.output)) output, \(Formatting.tokens(totals.input + totals.cacheWrite5m + totals.cacheWrite1h)) input and cache-write, and \(Formatting.tokens(totals.cacheRead)) cache-read tokens. Generating output takes the most energy per token; cache reads the least.")
+                Text("From \(Formatting.tokens(totals.fresh)) tokens \(period). That's about as much as:")
+                    .font(.system(size: 11))
+                    .foregroundStyle(CardTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 7) {
-                    ForEach(Energy.analogies(for: totals.energy)) { analogy in
-                        HStack(spacing: 8) {
-                            Image(systemName: analogy.symbol)
-                                .font(.system(size: 11))
-                                .foregroundStyle(GaugeStyle.brand)
-                                .frame(width: 16)
-                            Text(analogy.text)
-                                .font(.system(size: 12))
-                        }
-                    }
+                    ForEach(Energy.analogies(for: totals.energy, limit: 2, seed: seed)) { row($0, tint: GaugeStyle.brand) }
+                    ForEach(Energy.waterAnalogies(forLiters: liters, seed: seed &+ 1)) { row($0, tint: GaugeStyle.water) }
                 }
             } else {
                 Text("No Claude Code requests \(range == "today" ? "yet today" : "in this period").")
                     .font(.system(size: 11))
                     .foregroundStyle(CardTheme.secondary)
             }
-            Text("A rough estimate from public per-token figures for large models, including data-center overhead. Anthropic doesn't publish energy use, so treat it as a sense of scale.")
-                .font(.system(size: 10))
-                .foregroundStyle(CardTheme.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardPanel(cornerRadius: 14, padding: 14)
+        // The menu's window comes forward each time it opens. Other windows (Settings) do too, which only
+        // reshuffles a panel nobody is looking at.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            seed = UInt64.random(in: .min ... .max)
+        }
+    }
+
+    private func figure(_ value: String, _ label: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value)
+                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(color)
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(CardTheme.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func row(_ analogy: Energy.Analogy, tint: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: analogy.symbol)
+                .font(.system(size: 11))
+                .foregroundStyle(tint)
+                .frame(width: 16)
+            Text(analogy.text)
+                .font(.system(size: 12))
+        }
     }
 }

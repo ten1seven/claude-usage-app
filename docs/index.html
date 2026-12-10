@@ -209,9 +209,10 @@
   .row .act.prompt::before { content: "❝ "; color: var(--faint); }
 
   /* energy panel demo */
-  .energy .head { display: flex; align-items: baseline; gap: 10px; padding: 4px 4px 2px; }
-  .energy .head b { font: 800 40px/1 var(--round); letter-spacing: -.02em; }
-  .energy .head span { color: var(--faint); font-size: 15px; }
+  .energy .figs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 4px 4px 2px; }
+  .energy .figs b { display: block; font: 800 34px/1.05 var(--round); letter-spacing: -.02em; }
+  .energy .figs span { color: var(--faint); font-size: 14px; }
+  .energy .figs .water b { color: #8fbde6; }
   .energy .lead { color: var(--muted); font-size: 14.5px; margin: 10px 4px 6px; }
   .energy .row { display: flex; align-items: center; gap: 12px; }
   .energy .row .k { flex: none; width: 22px; text-align: center; font-size: 17px; }
@@ -406,21 +407,22 @@
 <section id="energy">
   <div class="split">
     <div>
-      <p class="kicker reveal">Tokens, in kilowatt-hours</p>
+      <p class="kicker reveal">Tokens, in kilowatt-hours and liters</p>
       <h2 class="reveal">What does a day of Claude Code take?</h2>
-      <p class="sub reveal">A rough estimate of the electricity behind your tokens, for today, the week or the month, next to
-        everyday things that use as much: running a home, charging a phone, driving an electric car.</p>
+      <p class="sub reveal">A rough estimate of the electricity and cooling water behind your tokens, for today, the week or
+        the month, next to everyday things that use as much: running a home, charging a phone, a glass of water.</p>
       <ul class="list reveal">
         <li><span class="k">⚡</span><span><strong>Weighted by work:</strong> generating output takes the most energy per token, cache reads the least, and smaller models less than large ones.</span></li>
-        <li><span class="k">≈</span><span><strong>A sense of scale, not a meter:</strong> Anthropic doesn't publish energy use, so it's built from public per-token estimates. The figures are all in the README.</span></li>
+        <li><span class="k">💧</span><span><strong>Water, from the same measurements:</strong> data-center cooling at about 1.1 liters per kWh. Counting power plants too, it's roughly 3 to 5 times as much.</span></li>
+        <li><span class="k">≈</span><span><strong>A sense of scale, not a meter:</strong> Anthropic doesn't publish either, so it's built from public estimates. The figures are all in the README, and you can hide the panel in Settings.</span></li>
       </ul>
     </div>
-    <div class="term energy reveal" aria-label="Example energy panel: about 2,258 kilojoules today, roughly running an average home for 31 minutes">
-      <div class="head"><b>≈ 2,258 kJ</b><span>630 Wh</span></div>
-      <p class="lead">Today you've used 1.73M tokens. That's about as much electricity as:</p>
+    <div class="term energy reveal" aria-label="Example footprint panel: about 630 watt-hours and 0.7 liters of cooling water today, roughly running an average home for 31 minutes">
+      <div class="figs"><div><b>≈ 630 Wh</b><span>electricity</span></div><div class="water"><b>≈ 0.7 L</b><span>cooling water</span></div></div>
+      <p class="lead">From 1.73M tokens today. That's about as much as:</p>
       <div class="row"><span class="k">🏠</span><span>Running an average home for 31 min</span></div>
       <div class="row"><span class="k">📱</span><span>Charging a phone 42 times</span></div>
-      <div class="row"><span class="k">🚗</span><span>Driving an electric car 2 miles</span></div>
+      <div class="row"><span class="k">💧</span><span>3 glasses of water</span></div>
       <p class="note">Sample data. A rough estimate including data-center overhead.</p>
     </div>
   </div>

@@ -106,8 +106,6 @@ struct SettingsView: View {
                 Toggle("Show Claude Code activity from this Mac's logs", isOn: $model.showLocalStats)
                 Text("Reads token counts from ~/.claude/projects to show daily activity, models and projects, priced at API rates. Nothing leaves your Mac.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Toggle("Estimate the energy behind those tokens", isOn: $model.showEnergy)
-                    .disabled(!model.showLocalStats)
                 Toggle("Launch at login", isOn: $model.launchAtLogin)
                 if let error = model.launchAtLoginError {
                     Text(error).font(.caption).foregroundStyle(.red)
@@ -118,6 +116,22 @@ struct SettingsView: View {
                     Spacer()
                     Button("Clear History…", role: .destructive) { confirmClear = true }
                 }
+            }
+
+            Section("Footprint") {
+                Toggle("Show the energy and water footprint panel", isOn: $model.showEnergy)
+                    .disabled(!model.showLocalStats)
+                Text("""
+                    A rough estimate of the electricity and cooling water behind your Claude Code tokens, for a sense \
+                    of scale. Anthropic doesn't publish either, so it's built from public figures for large models on \
+                    modern GPUs, including data-center overhead: about 2 joules per generated token, less for input \
+                    and far less for cache reads. Water is what data centers evaporate for cooling, about 1.1 liters \
+                    per kWh. Counting the water power plants use to make the electricity, it's roughly 3 to 5 times \
+                    as much.\(model.showLocalStats ? "" : " Needs Claude Code activity from this Mac's logs turned on.")
+                    """)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Link("How it's estimated", destination: URL(string: "https://github.com/ten1seven/claude-usage-app#how-the-footprint-is-estimated")!)
+                    .font(.caption)
             }
 
             Section("Updates") {

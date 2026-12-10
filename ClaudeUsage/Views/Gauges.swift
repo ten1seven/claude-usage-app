@@ -13,6 +13,8 @@ enum GaugeStyle {
 
     /// Warm terracotta, used when there's no gauge to colour by.
     static let brand = Color(red: 0.85, green: 0.47, blue: 0.34)
+    /// Cooling water in the Footprint panel.
+    static let water = Color(red: 0.43, green: 0.66, blue: 0.86)
 }
 
 /// The session limit: big percentage, when it resets, a bar with a tick for how far through the window we
