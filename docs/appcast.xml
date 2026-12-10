@@ -3,6 +3,23 @@
   <channel>
     <title>Claude Usage Updates</title>
     <item>
+      <title>Version 1.1.1</title>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 09 Dec 2026 18:47:13 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Settings fits your screen.</strong> The Settings window could open taller than the space above the Dock, cutting off its bottom. It now sizes itself to whichever screen it's on.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/claude-usage-app/releases/download/v1.1.1/ClaudeUsage.zip"
+        sparkle:edSignature="7ZPXm20GnwshlQa58KTLzM8yguF43tKURRSCfO6oQem2pxJjqZ6BlG6x8JoHNgY/jP9dXXoRmx+Bp1Xl5GoNAg=="
+        length="3216098"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.1.0</title>
       <sparkle:version>3</sparkle:version>
       <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
