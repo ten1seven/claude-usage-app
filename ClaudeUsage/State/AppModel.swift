@@ -184,6 +184,9 @@ final class AppModel {
         guard startPolling else { return }
         Notifier.shared.onOpen = { NSApp.activate(ignoringOtherApps: true) }
         Task { await checkNotificationPermission(request: notifyOnUsage) }
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { NotchbarBridge.remove() }
+        }
         self.startPolling()
     }
 
@@ -313,6 +316,7 @@ final class AppModel {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.refresh()
+                NotchbarBridge.publish(self)
                 try? await Task.sleep(for: .seconds(self.refreshInterval))
             }
         }
@@ -322,6 +326,7 @@ final class AppModel {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.scanSessions()
+                NotchbarBridge.publish(self)
                 try? await Task.sleep(for: .seconds(10))
             }
         }
