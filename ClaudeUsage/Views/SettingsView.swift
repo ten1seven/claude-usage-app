@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(Updater.self) private var updater
     @Environment(\.openURL) private var openURL
     @State private var confirmClear = false
+    @State private var contentHeight: CGFloat = 820
 
     private static let thresholdChoices = [50, 75, 80, 90, 95, 100]
 
@@ -143,12 +144,28 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: min(820, (NSScreen.main?.visibleFrame.height ?? 900) - 60))
+        .frame(width: 520, height: contentHeight)
+        .background(WindowFitter { window in fit(window) })
         .confirmationDialog("Clear usage history?", isPresented: $confirmClear) {
             Button("Clear History", role: .destructive) { model.clearHistory() }
         } message: {
             Text("Deletes every saved reading. The charts start over from the next refresh.")
         }
+    }
+
+    /// Keeps the window inside the space between the menu bar and the Dock on whichever screen it's on.
+    /// macOS restores the window's last saved frame, which can be taller than that (from another screen, or an
+    /// older build), so the size is worked out from the window's own screen each time it opens or moves.
+    private func fit(_ window: NSWindow) {
+        guard let screen = window.screen ?? NSScreen.main else { return }
+        let visible = screen.visibleFrame
+        let titleBar = window.frame.height - window.contentLayoutRect.height
+        let height = min(820, visible.height - titleBar - 20)
+        if contentHeight != height { contentHeight = height }
+        var frame = window.frame
+        frame.size.height = height + titleBar
+        frame.origin.y = min(max(frame.origin.y, visible.minY), visible.maxY - frame.height)
+        if frame != window.frame { window.setFrame(frame, display: true) }
     }
 
     private var signInSummary: String {
@@ -184,5 +201,37 @@ private struct ClawdMoodLegend: View {
             }
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// Hands the hosting window to `onWindow` when the view appears and whenever the window changes screens.
+private struct WindowFitter: NSViewRepresentable {
+    let onWindow: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            onWindow(window)
+            context.coordinator.observe(window, onWindow)
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        private var tokens: [NSObjectProtocol] = []
+
+        func observe(_ window: NSWindow, _ onWindow: @escaping (NSWindow) -> Void) {
+            let center = NotificationCenter.default
+            for name in [NSWindow.didChangeScreenNotification, NSWindow.didBecomeKeyNotification] {
+                tokens.append(center.addObserver(forName: name, object: window, queue: .main) { _ in onWindow(window) })
+            }
+        }
+
+        deinit { tokens.forEach(NotificationCenter.default.removeObserver) }
     }
 }

@@ -17,6 +17,25 @@ enum DebugModes {
         if let directory = path(after: "--snapshot") { snapshot(to: directory) }
         if let directory = path(after: "--dump") { dump(to: directory) }
         if let directory = path(after: "--live-snapshot") { liveSnapshot(to: directory) }
+        if CommandLine.arguments.contains("--show-settings") {
+            // Opens Settings in a window at a too-tall frame like the one macOS had saved, prints the frame it settles
+            // at, then quits: checks that the window fits the screen even when the saved frame doesn't.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                let model = AppModel(startPolling: false)
+                let window = NSWindow(contentViewController: NSHostingController(
+                    rootView: SettingsView().environment(model).environment(Updater(enabled: false))))
+                window.styleMask = [.titled, .closable]
+                // The frame macOS had saved for Settings: 852 tall, starting below the Dock.
+                window.setFrame(NSRect(x: 992, y: 62, width: 520, height: 852), display: false)
+                print("restored: \(window.frame)")
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    print("settled: \(window.frame) visible: \(window.screen?.visibleFrame ?? .zero)")
+                    exit(0)
+                }
+            }
+        }
         if let index = CommandLine.arguments.firstIndex(of: "--end-session"), CommandLine.arguments.count > index + 1,
            let pid = Int32(CommandLine.arguments[index + 1]) { endSession(pid: pid) }
     }
