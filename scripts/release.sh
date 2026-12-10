@@ -2,7 +2,7 @@
 #
 # Claude Usage release pipeline, adapted from Nordic Conditions'.
 #
-#   preflight → version bump → build (universal) → Developer ID sign → zip → notarize → staple
+#   preflight (clean, on main, up to date with GitHub) → version bump → build (universal) → Developer ID sign → zip → notarize → staple
 #   → re-zip → verify (Gatekeeper) → Sparkle-sign
 #
 # It does NOT touch docs/appcast.xml, the git tag or the GitHub release: those need release notes.
@@ -82,6 +82,16 @@ if [[ $DRY_RUN -eq 0 ]]; then
   ok "Notary credential accepted"
   git diff --quiet && git diff --cached --quiet || die "Working tree is dirty. Commit or stash before releasing."
   ok "Working tree clean"
+
+  # Another checkout (or session) may have released since this one last pulled. Releasing from a stale
+  # main would reuse its build number and ship without its changes.
+  [[ "$(git rev-parse --abbrev-ref HEAD)" == "main" ]] || die "Not on main. Release from main."
+  git fetch -q origin main || die "Couldn't reach GitHub to check for newer commits."
+  behind="$(git rev-list --count HEAD..origin/main)"
+  [[ "$behind" -eq 0 ]] || die "GitHub's main has ${behind} commit(s) this checkout doesn't, possibly a release:
+$(git log --oneline HEAD..origin/main | sed 's/^/  /')
+Pull them first (git pull --rebase), then run this again."
+  ok "Up to date with GitHub ($(git rev-list --count origin/main..HEAD) local commit(s) to push)"
 fi
 
 # --------------------------------------------------------- version bump

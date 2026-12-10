@@ -35,7 +35,7 @@ open build/DerivedData/Build/Products/Release/ClaudeUsage.app
 
 ## Releasing
 
-`scripts/release.sh 1.0.1` bumps the version in `project.yml` (and commits it), builds a universal Release, signs it with Developer ID and hardened runtime (Sparkle's helpers inside out, then the app), notarizes and staples it, checks it with Gatekeeper, and signs the zip for Sparkle. It needs the Developer ID certificate, the `notarytool-profile` notary credential and the Sparkle key (keychain account `claude-usage`) on this Mac. `--dry-run` builds and signs the current version without notarizing or committing.
+`scripts/release.sh 1.0.1` bumps the version in `project.yml` (and commits it), builds a universal Release, signs it with Developer ID and hardened runtime (Sparkle's helpers inside out, then the app), notarizes and staples it, checks it with Gatekeeper, and signs the zip for Sparkle. It stops first if the working tree is dirty, if you're not on `main`, or if GitHub's `main` has commits this checkout doesn't (another checkout may have released, and its build number would be reused). It needs the Developer ID certificate, the `notarytool-profile` notary credential and the Sparkle key (keychain account `claude-usage`) on this Mac. `--dry-run` builds and signs the current version without notarizing or committing.
 
 Then add an `<item>` to `docs/appcast.xml` with the printed `edSignature` and `length`, tag the version, upload `build/release/ClaudeUsage.zip` to a GitHub release with that tag, and push `main`, in that order so the appcast never points at a missing zip. The website (`docs/`, on GitHub Pages) reads the newest version from the appcast. `swift scripts/render-og.swift` re-renders its social preview image.
 
