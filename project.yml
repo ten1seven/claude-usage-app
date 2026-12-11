@@ -41,6 +41,10 @@ targets:
         LSMinimumSystemVersion: "14.0"
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: ""
+        # claudeusage://open shows the dropdown in a panel of its own; Notchbar opens it. See MenuPopup.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.jeremyfields.ClaudeUsage
+            CFBundleURLSchemes: [claudeusage]
         # Sparkle: the appcast lives on the GitHub Pages site, and updates must be signed with this key.
         SUFeedURL: https://ten1seven.github.io/claude-usage-app/appcast.xml
         SUPublicEDKey: uAwDpM1DcweOFwT/6ed81WWnw/JbnPJU1YbGNPaxE+Q=

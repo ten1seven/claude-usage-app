@@ -26,11 +26,32 @@ struct ClaudeUsageApp: App {
                 .environment(model)
                 .environment(updater)
         }
+
+        // With only a MenuBarExtra and Settings, SwiftUI never delivers the URL to onOpenURL; a Window
+        // scene is what makes it arrive. The borderless, launch-suppressed kind only exists from macOS 15.
+        if #available(macOS 15.0, *) {
+            Window("Claude Usage", id: MenuPopup.windowID) {
+                MenuPopup()
+                    .environment(model)
+                    .environment(updater)
+            }
+            .windowStyle(.plain)
+            .windowResizability(.contentSize)
+            .defaultLaunchBehavior(.suppressed)
+            .restorationBehavior(.disabled)
+            // Top centre of the display, just under the menu bar: where the dropdown would hang beside a notch.
+            .defaultWindowPlacement { content, context in
+                let size = content.sizeThatFits(.unspecified)
+                let visible = context.defaultDisplay.visibleRect
+                return WindowPlacement(CGPoint(x: visible.midX - size.width / 2, y: visible.minY + 6))
+            }
+        }
     }
 }
 
 struct MenuBarLabel: View {
     let model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         // The menu bar label only reliably renders one Image plus Text, so Clawd and his gauge are one image.
@@ -44,6 +65,12 @@ struct MenuBarLabel: View {
         }
         .opacity(model.isStale ? 0.6 : 1)
         .help(tooltip)
+        // claudeusage://open, which Notchbar opens when its row is clicked. See MenuPopup.
+        .onOpenURL { url in
+            guard url.host() == "open" else { return }
+            NSApp.activate(ignoringOtherApps: true)
+            openWindow(id: MenuPopup.windowID)
+        }
     }
 
     private var sessionLine: [String] {
