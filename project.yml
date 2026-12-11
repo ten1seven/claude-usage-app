@@ -35,8 +35,8 @@ targets:
       properties:
         CFBundleDisplayName: Claude Usage
         CFBundleName: ClaudeUsage
-        CFBundleShortVersionString: "1.2.1"
-        CFBundleVersion: "6"
+        CFBundleShortVersionString: "1.2.2"
+        CFBundleVersion: "7"
         LSUIElement: true
         LSMinimumSystemVersion: "14.0"
         LSApplicationCategoryType: public.app-category.developer-tools
