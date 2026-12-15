@@ -55,6 +55,12 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
 
+            Section("Desktop pet") {
+                Toggle("Show Ohm on the desktop", isOn: $model.showPet)
+                Text("A little pixel radio whose screen shows what your Claude Code sessions are up to. It brings in helpers for subagents, celebrates when a long turn ends, and naps when it's quiet. It needs no looking after. Drag it anywhere; right-click for options.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+
             Section("Notifications") {
                 Toggle("Notify about usage", isOn: $model.notifyOnUsage)
                 if model.notifyOnUsage {

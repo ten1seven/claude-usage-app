@@ -5,6 +5,8 @@ import SwiftUI
 /// - `--snapshot <dir>` renders the menu, menu bar label and settings with sample data to PNGs, then exits.
 /// - `--dump <dir>` writes the raw usage and profile responses for the Claude Code sign-in, with personal
 ///   fields redacted, then exits. Useful because the endpoints are undocumented.
+/// - `--pet` runs only Ohm, the desktop pet, following real sessions, next to an installed copy of the app.
+/// - `--pet-snapshot <dir>` renders every one of Ohm's moods to a PNG, then exits.
 /// - `--live-snapshot <dir>` renders the menu from real data after the first refresh, then exits.
 @MainActor
 enum DebugModes {
@@ -17,6 +19,8 @@ enum DebugModes {
         if let directory = path(after: "--snapshot") { snapshot(to: directory) }
         if let directory = path(after: "--dump") { dump(to: directory) }
         if let directory = path(after: "--live-snapshot") { liveSnapshot(to: directory) }
+        if let directory = path(after: "--pet-snapshot") { petSnapshot(to: directory) }
+        if args.contains("--pet") { runPet() }
         if CommandLine.arguments.contains("--show-settings") {
             // Opens Settings in a window at a too-tall frame like the one macOS had saved, prints the frame it settles
             // at, then quits: checks that the window fits the screen even when the saved frame doesn't.
@@ -38,6 +42,47 @@ enum DebugModes {
         }
         if let index = CommandLine.arguments.firstIndex(of: "--end-session"), CommandLine.arguments.count > index + 1,
            let pid = Int32(CommandLine.arguments[index + 1]) { endSession(pid: pid) }
+    }
+
+    private static func runPet() -> Never {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let model = AppModel(startPolling: false)
+        model.scansSessionsOnly = true
+        PetController.shared.setVisible(true, model: model)
+        let poll = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
+            Task { @MainActor in await model.scanSessions() }
+        }
+        poll.fire()
+        app.run()
+        exit(0)
+    }
+
+    private static func petSnapshot(to directory: URL) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var poses = PetMood.allCases.map { OhmPose(mood: $0, helpers: 4, sessions: 1, age: 0.6) }
+        poses.append(OhmPose(mood: .working, sessions: 2, tool: .lens))
+        poses.append(OhmPose(mood: .working, sessions: 5, tool: .gear))
+        poses.append(OhmPose(mood: .celebrating, big: true, age: 1.3))
+        poses.append(OhmPose(mood: .idle, walking: 1))
+        poses.append(OhmPose(mood: .idle, sincePoke: 0.25))
+        let sheet = VStack(spacing: 0) {
+            ForEach([false, true], id: \.self) { dark in
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(Ohm.size.width)), count: 4), spacing: 12) {
+                    ForEach(poses.indices, id: \.self) { index in
+                        VStack(spacing: 2) {
+                            Canvas { context, _ in Ohm.draw(poses[index], at: 0.4, in: context) }
+                                .frame(width: Ohm.size.width, height: Ohm.size.height)
+                            Text(poses[index].mood.label).font(.system(size: 11)).foregroundStyle(dark ? .white : .black)
+                        }
+                    }
+                }
+                .padding(16)
+                .background(dark ? Color(white: 0.13) : Color(white: 0.93))
+            }
+        }
+        render(sheet, name: "ohm-moods", width: nil, directory: directory, background: false)
+        exit(0)
     }
 
     private static func snapshot(to directory: URL) {
