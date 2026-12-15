@@ -108,6 +108,9 @@ enum Ohm {
         }
     }
 
+    /// One frame at one image pixel per sprite pixel, for the website's sprite sheet.
+    static func image(_ pose: OhmPose, frame: Int) -> CGImage? { sprite(pose, frame: frame).image() }
+
     private static func sprite(_ pose: OhmPose, frame: Int) -> Sprite {
         let blink = frame % 34 == 0
         let poked = pose.sincePoke < 0.7

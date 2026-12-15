@@ -6,7 +6,8 @@ import SwiftUI
 /// - `--dump <dir>` writes the raw usage and profile responses for the Claude Code sign-in, with personal
 ///   fields redacted, then exits. Useful because the endpoints are undocumented.
 /// - `--pet` runs only Ohm, the desktop pet, following real sessions, next to an installed copy of the app.
-/// - `--pet-snapshot <dir>` renders every one of Ohm's moods to a PNG, then exits.
+/// - `--pet-snapshot <dir>` renders every one of Ohm's moods to a PNG, and the website's animated
+///   sprite sheet (docs/img/ohm.png), then exits.
 /// - `--live-snapshot <dir>` renders the menu from real data after the first refresh, then exits.
 @MainActor
 enum DebugModes {
@@ -82,6 +83,25 @@ enum DebugModes {
             }
         }
         render(sheet, name: "ohm-moods", width: nil, directory: directory, background: false)
+
+        // One row per mood, 24 frames (3 seconds) each. Starts at frame 1: frame 0 is a blink.
+        let loops: [OhmPose] = [OhmPose(mood: .working), OhmPose(mood: .helpers, helpers: 4, tool: .gear), OhmPose(mood: .asking),
+                                OhmPose(mood: .celebrating, big: true), OhmPose(mood: .spent), OhmPose(mood: .asleep)]
+        let columns = 24, width = Int(Ohm.size.width / Ohm.pixel), height = Int(Ohm.size.height / Ohm.pixel)
+        if let context = CGContext(data: nil, width: columns * width, height: loops.count * height, bitsPerComponent: 8, bytesPerRow: 0,
+                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            for (row, loop) in loops.enumerated() {
+                for column in 0..<columns {
+                    var pose = loop
+                    pose.age = Double(column) / Ohm.framesPerSecond
+                    guard let image = Ohm.image(pose, frame: column + 1) else { continue }
+                    context.draw(image, in: CGRect(x: column * width, y: (loops.count - 1 - row) * height, width: width, height: height))
+                }
+            }
+            if let image = context.makeImage(), let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
+                try? data.write(to: directory.appendingPathComponent("ohm.png"))
+            }
+        }
         exit(0)
     }
 
