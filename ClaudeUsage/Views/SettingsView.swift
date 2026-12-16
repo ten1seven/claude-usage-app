@@ -57,6 +57,16 @@ struct SettingsView: View {
 
             Section("Desktop pet") {
                 Toggle("Show Ohm on the desktop", isOn: $model.showPet)
+                LabeledContent("Zone") {
+                    HStack {
+                        Button(PetZoneStore.shared.zone == nil ? "Set a Zone…" : "Change…") { PetZoneEditor.shared.begin() }
+                        if PetZoneStore.shared.zone != nil {
+                            Button("Clear") { PetZoneStore.shared.clear() }
+                        }
+                    }
+                }
+                Text("\(PetZoneStore.shared.summary) Its walks never cross from one display to another; a zone keeps it to one part of a display, even when you drag it.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Text("A little pixel radio whose screen shows what your Claude Code sessions are up to. It brings in helpers for subagents, celebrates when a long turn ends, and naps when it's quiet. It needs no looking after. Drag it anywhere; right-click for options.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

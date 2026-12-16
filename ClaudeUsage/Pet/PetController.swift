@@ -108,14 +108,10 @@ final class PetController: NSObject {
         panel.contentView = view
         self.panel = panel
 
-        if let saved = UserDefaults.standard.string(forKey: Self.homeKey) {
-            home = NSPointFromString(saved)
-        } else if let visible = NSScreen.main?.visibleFrame {
-            home = NSPoint(x: visible.maxX - Ohm.size.width - 40, y: visible.minY)
-        }
-        home = onScreen(home)
+        home = onScreen(savedHome())
         panel.setFrameOrigin(home)
         panel.orderFrontRegardless()
+        PetZoneStore.shared.onChange = { [weak self] in self?.zoneChanged() }
 
         // Clicks outside the body go to whatever is underneath.
         let moved: (NSEvent) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.trackMouse() } }
@@ -150,6 +146,7 @@ final class PetController: NSObject {
         monitors = []
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+        PetZoneStore.shared.onChange = {}
         panel?.close()
         panel = nil
         hiddenUntil = nil
@@ -195,7 +192,11 @@ final class PetController: NSObject {
     private func startWalk() {
         guard let panel else { return }
         let start = panel.frame.origin.x
-        let target = onScreen(NSPoint(x: home.x + .random(in: -160...160), y: home.y)).x
+        // Walks never leave the area home is in: its zone, or else its display. Only a drag changes displays.
+        guard let area = area(for: home) else { return }
+        // Without a zone Ohm paces around the spot you chose; inside one it has the run of the place.
+        let wish = PetZoneStore.shared.active == nil ? home.x + .random(in: -160...160) : start + .random(in: -400...400)
+        let target = clamp(NSPoint(x: wish, y: home.y), to: area).x
         nextWalk = Date().addingTimeInterval(.random(in: 15...45))
         guard abs(target - start) > 25 else { return }
         motion.walking = target > start ? 1 : -1
@@ -226,15 +227,41 @@ final class PetController: NSObject {
         nextWalk = Date().addingTimeInterval(20)
     }
 
-    /// Keeps the whole window on the nearest screen, with its feet on or above the Dock.
-    private func onScreen(_ origin: NSPoint) -> NSPoint {
+    private func savedHome() -> NSPoint {
+        if let saved = UserDefaults.standard.string(forKey: Self.homeKey) { return NSPointFromString(saved) }
+        guard let visible = NSScreen.main?.visibleFrame else { return .zero }
+        return NSPoint(x: visible.maxX - Ohm.size.width - 40, y: visible.minY)
+    }
+
+    /// The ground line sits a little above the window's bottom edge.
+    private static let below = Ohm.size.height - Ohm.ground - 4
+
+    /// Where a window at `origin` is allowed to be: the zone if there is one, or else the visible part of
+    /// the display it's on (the nearest one, if it's in the gap between displays or on one that's gone).
+    private func area(for origin: NSPoint) -> CGRect? {
+        if let zone = PetZoneStore.shared.active { return zone }
         let middle = NSPoint(x: origin.x + Ohm.size.width / 2, y: origin.y + Ohm.size.height / 2)
-        let screen = NSScreen.screens.first { $0.frame.contains(middle) } ?? NSScreen.main
-        guard let visible = screen?.visibleFrame else { return origin }
-        // The ground line sits a little above the window's bottom edge.
-        let below = Ohm.size.height - Ohm.ground - 4
-        return NSPoint(x: min(max(origin.x, visible.minX), visible.maxX - Ohm.size.width),
-                       y: min(max(origin.y, visible.minY - below), visible.maxY - Ohm.size.height))
+        return (NSScreen.nearest(to: middle) ?? NSScreen.main)?.visibleFrame
+    }
+
+    /// Keeps the whole window inside the area, with its feet on or above the bottom edge.
+    private func clamp(_ origin: NSPoint, to area: CGRect) -> NSPoint {
+        NSPoint(x: min(max(origin.x, area.minX), area.maxX - Ohm.size.width),
+                y: min(max(origin.y, area.minY - Self.below), area.maxY - Ohm.size.height))
+    }
+
+    private func onScreen(_ origin: NSPoint) -> NSPoint {
+        area(for: origin).map { clamp(origin, to: $0) } ?? origin
+    }
+
+    /// A new zone pulls Ohm inside if it isn't already; clearing one leaves Ohm where it stands.
+    private func zoneChanged() {
+        guard let panel else { return }
+        stopWalk()
+        home = onScreen(panel.frame.origin)
+        panel.setFrameOrigin(home)
+        UserDefaults.standard.set(NSStringFromPoint(home), forKey: Self.homeKey)
+        nextWalk = Date().addingTimeInterval(8)
     }
 
     private func trackMouse() {
@@ -248,7 +275,10 @@ final class PetController: NSObject {
     @objc private func screensChanged() {
         guard let panel else { return }
         stopWalk()
-        home = onScreen(home)
+        PetZoneStore.shared.screensChanged()
+        // Start from the spot you chose, not wherever the last change pushed it, so Ohm goes back
+        // when its display returns.
+        home = onScreen(savedHome())
         panel.setFrameOrigin(home)
     }
 
@@ -292,6 +322,16 @@ final class PetController: NSObject {
         preview.submenu = previews
         menu.addItem(preview)
         menu.addItem(.separator())
+        let hasZone = PetZoneStore.shared.zone != nil
+        let zone = NSMenuItem(title: hasZone ? "Change Zone…" : "Set a Zone…", action: #selector(setZone), keyEquivalent: "")
+        zone.target = self
+        menu.addItem(zone)
+        if hasZone {
+            let free = NSMenuItem(title: "Clear Zone", action: #selector(clearZone), keyEquivalent: "")
+            free.target = self
+            menu.addItem(free)
+        }
+        menu.addItem(.separator())
         let nap = NSMenuItem(title: "Hide for an Hour", action: #selector(hideForAnHour), keyEquivalent: "")
         nap.target = self
         menu.addItem(nap)
@@ -308,6 +348,9 @@ final class PetController: NSObject {
     @objc private func setPreview(_ item: NSMenuItem) {
         brain.preview = (item.representedObject as? String).flatMap(PetMood.init(rawValue:))
     }
+
+    @objc private func setZone() { PetZoneEditor.shared.begin() }
+    @objc private func clearZone() { PetZoneStore.shared.clear() }
 
     @objc private func hideForAnHour() {
         stopWalk()
