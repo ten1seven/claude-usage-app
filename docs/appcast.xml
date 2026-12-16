@@ -3,6 +3,24 @@
   <channel>
     <title>Claude Usage Updates</title>
     <item>
+      <title>Version 1.3.1</title>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>1.3.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 16 Dec 2026 10:56:15 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Give Ohm a zone.</strong> Choose Set a Zone… in Settings, or right-click Ohm, then drag a box on any display. Ohm stays inside it, and comes back to it if you drag it out. Clear the zone the same way to let it roam again.</li>
+          <li><strong>No more wandering between displays.</strong> Ohm's walks now stay on the display you put it on, and it can't end up stuck in the gap between two screens. Drag it to another display whenever you like.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/claude-usage-app/releases/download/v1.3.1/ClaudeUsage.zip"
+        sparkle:edSignature="At4pxFeL5HMCO/Cxn6IvXNmm+VuMCppPFFxlNgISSlNbQo5qwWIIOR4LeVJaEvyNW7ZGT0z0VonJW4O+Cp88BQ=="
+        length="3374080"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.3.0</title>
       <sparkle:version>8</sparkle:version>
       <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
