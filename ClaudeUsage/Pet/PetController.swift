@@ -1,7 +1,6 @@
 import AppKit
 import CoreServices
 import Observation
-import SwiftUI
 
 /// What the window is doing to Ohm, as opposed to what the sessions are.
 @MainActor
@@ -20,7 +19,7 @@ private final class PetPanel: NSPanel {
 }
 
 /// Handles the mouse itself: drag to move, click to poke, right-click for the menu.
-private final class PetHostingView: NSHostingView<OhmView> {
+private final class PetView: OhmView {
     var onClick: () -> Void = {}
     var onDragStart: () -> Void = {}
     var onDragEnd: () -> Void = {}
@@ -99,8 +98,7 @@ final class PetController: NSObject {
         panel.ignoresMouseEvents = true
         // On every desktop, but not over full-screen apps (that would need .fullScreenAuxiliary).
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        let view = PetHostingView(rootView: OhmView(brain: brain, motion: motion))
-        view.sizingOptions = []
+        let view = PetView(brain: brain, motion: motion)
         view.onClick = { [weak self] in self?.click() }
         view.onDragStart = { [weak self] in self?.dragging = true; self?.stopWalk() }
         view.onDragEnd = { [weak self] in self?.dropped() }

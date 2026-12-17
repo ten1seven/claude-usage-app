@@ -241,15 +241,58 @@ private struct SessionRow: View {
 /// Orange and breathing while the session works, a grey dot while it waits.
 private struct ActivityDot: View {
     var isBusy: Bool
-    @State private var dim = false
 
     var body: some View {
-        Circle()
-            .fill(isBusy ? GaugeStyle.brand : Color.white.opacity(0.25))
+        PulsingDot(isBusy: isBusy)
             .frame(width: 8, height: 8)
-            .opacity(isBusy && dim ? 0.35 : 1)
-            .animation(isBusy ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true) : .default, value: dim)
-            .onAppear { dim = isBusy }
-            .onChange(of: isBusy) { _, busy in dim = busy }
+            // Clicks belong to the row.
+            .allowsHitTesting(false)
+    }
+}
+
+/// The pulse runs in Core Animation: a repeating SwiftUI animation lays out the whole menu on every frame,
+/// and the menu's window keeps doing that after it closes.
+private struct PulsingDot: NSViewRepresentable {
+    var isBusy: Bool
+
+    func makeNSView(context: Context) -> DotView { DotView() }
+    func updateNSView(_ view: DotView, context: Context) { view.isBusy = isBusy }
+
+    final class DotView: NSView {
+        var isBusy = false { didSet { if isBusy != oldValue { refresh() } } }
+        private static let pulseKey = "pulse"
+
+        init() {
+            super.init(frame: .zero)
+            let dot = CAShapeLayer()
+            dot.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 8, height: 8), transform: nil)
+            layer = dot
+            wantsLayer = true
+            refresh()
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            refresh()
+        }
+
+        private func refresh() {
+            guard let dot = layer as? CAShapeLayer else { return }
+            dot.fillColor = NSColor(isBusy ? GaugeStyle.brand : Color.white.opacity(0.25)).cgColor
+            guard isBusy else { return dot.removeAnimation(forKey: Self.pulseKey) }
+            guard dot.animation(forKey: Self.pulseKey) == nil else { return }
+            let pulse = CABasicAnimation(keyPath: "opacity")
+            pulse.fromValue = 1
+            pulse.toValue = 0.35
+            pulse.duration = 0.9
+            pulse.autoreverses = true
+            pulse.repeatCount = .infinity
+            pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            pulse.isRemovedOnCompletion = false
+            dot.add(pulse, forKey: Self.pulseKey)
+        }
     }
 }

@@ -1,3 +1,5 @@
+import AppKit
+import Observation
 import SwiftUI
 
 /// Everything one frame of Ohm depends on.
@@ -108,7 +110,7 @@ enum Ohm {
         }
     }
 
-    /// One frame at one image pixel per sprite pixel, for the website's sprite sheet.
+    /// One frame at one image pixel per sprite pixel, for the desktop and the website's sprite sheet.
     static func image(_ pose: OhmPose, frame: Int) -> CGImage? { sprite(pose, frame: frame).image() }
 
     private static func sprite(_ pose: OhmPose, frame: Int) -> Sprite {
@@ -281,25 +283,99 @@ enum Ohm {
     }
 }
 
-/// Ohm, animated from the brain and whatever the window is doing.
-struct OhmView: View {
-    let brain: PetBrain
-    let motion: PetMotion
+/// Ohm, animated from the brain and whatever the window is doing. Frames go straight into a layer: a SwiftUI
+/// timeline costs several times more than drawing them does. Stops while the window can't be seen.
+class OhmView: NSView {
+    private let brain: PetBrain
+    private let motion: PetMotion
+    private var timer: Timer?
 
-    var body: some View {
-        let calm = brain.shownMood == .asleep || brain.shownMood == .spent || motion.saving
-        TimelineView(.animation(minimumInterval: calm ? 0.5 : 1 / Ohm.framesPerSecond, paused: motion.reduced)) { timeline in
-            Canvas { context, _ in
-                let now = timeline.date
-                let pose = OhmPose(mood: brain.shownMood, helpers: brain.shownHelpers, sessions: brain.busyCount, tool: brain.tool,
-                                    big: brain.bigCelebration, walking: Int(motion.walking),
-                                    sincePoke: motion.reduced ? 99 : now.timeIntervalSince(motion.poked),
-                                    age: motion.reduced ? 0.6 : now.timeIntervalSince(brain.moodSince))
-                // Reduce Motion: one well-chosen still per mood.
-                Ohm.draw(pose, at: motion.reduced ? 0.4 : now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000), in: context)
+    init(brain: PetBrain, motion: PetMotion) {
+        self.brain = brain
+        self.motion = motion
+        super.init(frame: CGRect(origin: .zero, size: Ohm.size))
+        let canvas = CALayer()
+        canvas.magnificationFilter = .nearest
+        layer = canvas
+        wantsLayer = true
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
+        observe()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    deinit { timer?.invalidate() }
+
+    override func accessibilityLabel() -> String? { "Ohm: \(brain.shownMood.label)" }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        let center = NotificationCenter.default, name = NSWindow.didChangeOcclusionStateNotification
+        if let window { center.removeObserver(self, name: name, object: window) }
+        if let newWindow { center.addObserver(self, selector: #selector(refresh), name: name, object: newWindow) }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        refresh()
+    }
+
+    /// Redraws as soon as something changes, rather than on the next frame, which may be a while off or never come.
+    private func observe() {
+        withObservationTracking {
+            _ = pose(at: Date())
+            _ = interval
+        } onChange: { [weak self] in
+            // Called just before the change; the new values are there by the time this runs.
+            Task { @MainActor in
+                self?.refresh()
+                self?.observe()
             }
         }
-        .frame(width: Ohm.size.width, height: Ohm.size.height)
-        .accessibilityLabel("Ohm: \(brain.shownMood.label)")
+    }
+
+    /// Seconds between frames. Nil with Reduce Motion: one well-chosen still per mood.
+    private var interval: TimeInterval? {
+        if motion.reduced { return nil }
+        let calm = brain.shownMood == .asleep || brain.shownMood == .spent || motion.saving
+        return calm ? 0.5 : 1 / Ohm.framesPerSecond
+    }
+
+    private func pose(at now: Date) -> OhmPose {
+        OhmPose(mood: brain.shownMood, helpers: brain.shownHelpers, sessions: brain.busyCount, tool: brain.tool,
+                big: brain.bigCelebration, walking: Int(motion.walking),
+                sincePoke: motion.reduced ? 99 : now.timeIntervalSince(motion.poked),
+                age: motion.reduced ? 0.6 : now.timeIntervalSince(brain.moodSince))
+    }
+
+    @objc private func refresh() {
+        guard let window, window.occlusionState.contains(.visible) else {
+            timer?.invalidate()
+            timer = nil
+            return
+        }
+        drawFrame()
+        guard timer?.timeInterval != interval else { return }
+        timer?.invalidate()
+        timer = interval.map { interval in
+            let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.drawFrame() }
+            }
+            timer.tolerance = interval / 10
+            // Common modes: keeps going while a menu is open.
+            RunLoop.main.add(timer, forMode: .common)
+            return timer
+        }
+    }
+
+    private func drawFrame() {
+        let now = Date()
+        let time = motion.reduced ? 0.4 : now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.contents = Ohm.image(pose(at: now), frame: Int(time * Ohm.framesPerSecond))
+        CATransaction.commit()
     }
 }
