@@ -3,6 +3,25 @@
   <channel>
     <title>Claude Usage Updates</title>
     <item>
+      <title>Version 1.4.0</title>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 17 Dec 2026 13:15:15 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Ohm is moving out.</strong> The desktop pet is no longer part of Claude Usage. It's moving to Notchbar, in a version that isn't out yet. Your Ohm settings are kept for it.</li>
+          <li><strong>Lighter after you close the menu.</strong> The closed menu no longer redraws itself every time Clawd types.</li>
+          <li><strong>Quicker in Notchbar.</strong> With Notchbar installed, it hears about sessions starting and stopping right away.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/claude-usage-app/releases/download/v1.4.0/ClaudeUsage.zip"
+        sparkle:edSignature="cHVDxfBGL5ZXxZUFa2z7XKUFruz5IQtjavMTAv9J7vfLuDyDCd0fnUvnyRuJ5HPGofDtJL8D1V2hf0jp/Hz+Bg=="
+        length="3211061"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.3.3</title>
       <sparkle:version>11</sparkle:version>
       <sparkle:shortVersionString>1.3.3</sparkle:shortVersionString>
