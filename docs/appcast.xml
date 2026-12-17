@@ -3,6 +3,24 @@
   <channel>
     <title>Claude Usage Updates</title>
     <item>
+      <title>Version 1.3.2</title>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>1.3.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 17 Dec 2026 12:02:29 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Much lighter while you work.</strong> The pulsing dot beside a working session kept using the processor even after the menu closed. It looks the same and now costs next to nothing.</li>
+          <li><strong>A lighter Ohm.</strong> Ohm's animation uses a fraction of the processor time it did, and stops completely while it's hidden.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/claude-usage-app/releases/download/v1.3.2/ClaudeUsage.zip"
+        sparkle:edSignature="+0AR0TuLXj0nRWZDcLKgvpMiefHLjWassnbMqpFkpwLyMJwFrMuc+/JDBXQgSFlmcnmkR1pECodsV10s20+3Dg=="
+        length="3376136"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.3.1</title>
       <sparkle:version>9</sparkle:version>
       <sparkle:shortVersionString>1.3.1</sparkle:shortVersionString>
