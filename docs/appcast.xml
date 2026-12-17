@@ -3,6 +3,23 @@
   <channel>
     <title>Claude Usage Updates</title>
     <item>
+      <title>Version 1.3.3</title>
+      <sparkle:version>11</sparkle:version>
+      <sparkle:shortVersionString>1.3.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 17 Dec 2026 12:33:02 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>A lighter Clawd.</strong> Clawd's typing and blinking in the menu bar use a little over half the processor time they did. He looks and moves just the same.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/claude-usage-app/releases/download/v1.3.3/ClaudeUsage.zip"
+        sparkle:edSignature="v+ZUz3pGBZL0XlizhgCPYJHK+VHvTm6Q9YhpvH6+ChKRIUa3omYDp+0TvvH9QV0UH2QuKkfWgUSasj5/oh77CA=="
+        length="3376769"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.3.2</title>
       <sparkle:version>10</sparkle:version>
       <sparkle:shortVersionString>1.3.2</sparkle:shortVersionString>
