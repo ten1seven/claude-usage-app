@@ -105,13 +105,6 @@ final class AppModel {
             if !animateClawd { clawdFrame = 0; clawdBlink = false }
         }
     }
-    /// Ohm, the desktop pet. See PetController.
-    var showPet: Bool {
-        didSet {
-            defaults.set(showPet, forKey: "showPet")
-            PetController.shared.setVisible(showPet, model: self)
-        }
-    }
     var autoRenew: Bool { didSet { defaults.set(autoRenew, forKey: "autoRenew") } }
     var showSessions: Bool {
         didSet {
@@ -167,8 +160,7 @@ final class AppModel {
     private var lastScan: Date?
     private var retryAfter: Date?
     private let isLive: Bool
-    /// For `--pet`: follow sessions without polling usage, notifying or touching the Keychain.
-    @ObservationIgnored var scansSessionsOnly = false
+    @ObservationIgnored private var sessionWatcher: FolderWatcher?
 
     init(startPolling: Bool = true) {
         isLive = startPolling
@@ -179,7 +171,6 @@ final class AppModel {
         clawdStyle = ClawdStyle(rawValue: defaults.string(forKey: "clawdStyle") ?? "") ?? .monochrome
         fillClawd = defaults.object(forKey: "fillClawd") as? Bool ?? true
         animateClawd = defaults.object(forKey: "animateClawd") as? Bool ?? true
-        showPet = defaults.bool(forKey: "showPet")
         autoRenew = defaults.object(forKey: "autoRenew") as? Bool ?? true
         showLocalStats = defaults.object(forKey: "showLocalStats") as? Bool ?? true
         showSessions = defaults.object(forKey: "showSessions") as? Bool ?? true
@@ -200,10 +191,6 @@ final class AppModel {
             MainActor.assumeIsolated { NotchbarBridge.remove() }
         }
         self.startPolling()
-        // Once the app is up: the model is created before there's a run loop to show a window from.
-        if showPet {
-            Task { PetController.shared.setVisible(true, model: self) }
-        }
     }
 
     // MARK: Derived
@@ -342,6 +329,7 @@ final class AppModel {
                 guard let self else { return }
                 await self.scanSessions()
                 NotchbarBridge.publish(self)
+                self.watchSessions()
                 try? await Task.sleep(for: .seconds(10))
             }
         }
@@ -350,6 +338,20 @@ final class AppModel {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.animateClawdStep()
+            }
+        }
+    }
+
+    /// With Notchbar installed, publishes the moment a session starts or stops instead of at the next scan, so
+    /// its desktop pet reacts in time. Checked on every scan: Notchbar can come and go.
+    private func watchSessions() {
+        guard NotchbarBridge.folder != nil else { sessionWatcher = nil; return }
+        guard sessionWatcher == nil else { return }
+        sessionWatcher = FolderWatcher(SessionScanner.directories) { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                await self.scanSessions()
+                NotchbarBridge.publish(self)
             }
         }
     }
@@ -378,7 +380,7 @@ final class AppModel {
 
     /// Sessions are scanned even with the section hidden: Clawd's working pose depends on them.
     func scanSessions() async {
-        guard isLive || scansSessionsOnly else { return }
+        guard isLive else { return }
         let found = await SessionScanner.scan(includeActivity: showSessions && showSessionActivity)
         if found != sessions { sessions = found }
     }

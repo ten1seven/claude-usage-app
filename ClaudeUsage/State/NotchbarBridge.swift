@@ -50,6 +50,21 @@ enum NotchbarBridge {
                 var url: String?
             }
         }
+        /// What's going on, piece by piece, for Ohm, Notchbar's desktop pet. Not shown in the notch.
+        var activity: [Activity]?
+
+        struct Activity: Encodable {
+            /// Stays the same from `working` to how it ended.
+            var id: String
+            /// working, waiting, succeeded, failed, blocked or news.
+            var state: String
+            /// What sort of work or news: write, read or run.
+            var kind: String?
+            var title: String?
+            /// Subagents at work.
+            var helpers: Int?
+            var url: String?
+        }
     }
 
     private static var lastAlert: Payload.Alert?
@@ -84,7 +99,7 @@ enum NotchbarBridge {
 
     /// Notchbar's folder, or nil when Notchbar isn't installed. We never create it: without Notchbar this
     /// app should leave nothing behind. Checked on every publish, so installing Notchbar later just works.
-    private static var folder: URL? {
+    static var folder: URL? {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appending(path: "Notchbar/items", directoryHint: .isDirectory)
         var isDirectory: ObjCBool = false
@@ -127,6 +142,7 @@ enum NotchbarBridge {
         let busy = model.sessions.filter(\.isBusy).count
         if busy > 0 { payload.live = .init(text: "\(busy)") }
         payload.alert = lastAlert
+        payload.activity = activity(for: model)
         guard let data = try? JSONEncoder().encode(payload) else { return }
         guard data != lastWritten || lastWriteDate < .now.addingTimeInterval(-ttl / 3) else { return }
         do {
@@ -136,6 +152,40 @@ enum NotchbarBridge {
         } catch {
             NSLog("Claude Usage: couldn't publish to Notchbar: \(error.localizedDescription)")
         }
+    }
+
+    /// Sessions seen working, so one that was already idle isn't taken for one that just finished.
+    private static var workedSessions: Set<String> = []
+
+    /// Each session that's working, waiting on you or done, and any limit that's used up. A session that quits
+    /// mid-turn drops off the list, which Notchbar doesn't count as finishing.
+    private static func activity(for model: AppModel) -> [Payload.Activity]? {
+        var list: [Payload.Activity] = []
+        for session in model.sessions {
+            let url = session.openURL?.absoluteString
+            if session.isBusy {
+                workedSessions.insert(session.id)
+                let step = session.activity?.step ?? ""
+                let waiting = step.hasPrefix("Waiting for you")
+                list.append(.init(id: session.id, state: waiting ? "waiting" : "working", kind: waiting ? nil : kind(of: step),
+                                  title: session.project, helpers: session.subagents.isEmpty ? nil : session.subagents.count, url: url))
+            } else if workedSessions.contains(session.id) {
+                list.append(.init(id: session.id, state: "succeeded", title: session.project, url: url))
+            }
+        }
+        workedSessions.formIntersection(model.sessions.map(\.id))
+        for limit in [model.session, model.weekly].compactMap({ $0 }) where limit.fraction >= 1 {
+            // Between a reset and the next refresh the old reading still says 100%.
+            if let resetsAt = limit.resetsAt, resetsAt <= .now { continue }
+            list.append(.init(id: "limit-\(limit.id)", state: "blocked", title: "\(limit.title) limit reached"))
+        }
+        return list.isEmpty ? nil : Array(list.prefix(50))
+    }
+
+    private static func kind(of step: String) -> String {
+        if step.isEmpty || step.hasPrefix("Editing") || step.hasPrefix("Writing") { return "write" }
+        if step.hasPrefix("Reading") || step.hasPrefix("Searching") { return "read" }
+        return "run"
     }
 
     /// On quit, so Notchbar falls back to reading the menu bar item straight away.

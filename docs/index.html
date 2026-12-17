@@ -177,18 +177,6 @@
   .mood span { color: var(--muted); font-size: 14px; }
   .moods-note { color: var(--faint); font-size: 14px; margin-top: 18px; }
 
-  /* Ohm: docs/img/ohm.png is 24 frames of 64×48 per mood, one mood per row, rendered by --pet-snapshot. */
-  .pals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 50px; }
-  .pal { border: 1px solid var(--line); border-radius: 18px; padding: 14px 20px 20px; background: var(--card); }
-  .pal b { display: block; font: 680 16.5px var(--round); }
-  .pal span span, .pal > span:last-child > span { color: var(--muted); font-size: 14px; }
-  .ohm {
-    display: block; width: 192px; height: 144px; margin: 0 auto 12px; image-rendering: pixelated;
-    background: url(img/ohm.png) 0 calc(var(--row) * -144px) / 4608px 864px no-repeat;
-    animation: ohm 3s steps(24) infinite;
-  }
-  @keyframes ohm { to { background-position-x: -4608px; } }
-
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
   .shot {
     border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); max-width: 420px; margin: 0 auto;
@@ -282,7 +270,6 @@
   <span class="spacer"></span>
   <a class="link" href="#features">Features</a>
   <a class="link" href="#clawd">Clawd</a>
-  <a class="link" href="#ohm">Ohm</a>
   <a class="link" href="#sessions">Sessions</a>
   <a class="link" href="https://github.com/ten1seven/claude-usage-app">GitHub</a>
 </nav>
@@ -364,22 +351,6 @@
     and frets when Claude has an incident. Tap one to see it in your menu bar above.</p>
   <div class="moods" id="moods"></div>
   <p class="moods-note reveal">Prefer the classic look? Settings has white, Claude orange and status colors.</p>
-</section>
-
-<section id="ohm">
-  <p class="kicker reveal">New in 1.3: company for your desktop</p>
-  <h2 class="reveal">This is Ohm.</h2>
-  <p class="sub reveal">A pocket radio that lives on your desktop and follows your Claude Code sessions, so you can tell what's
-    going on without opening anything. No feeding, no chores: it just keeps you company.</p>
-  <div class="pals">
-    <div class="pal reveal"><span class="ohm" style="--row:0" aria-hidden="true"></span><span><b>Working</b><span>Typing, reading or running, on its screen</span></span></div>
-    <div class="pal reveal"><span class="ohm" style="--row:1" aria-hidden="true"></span><span><b>Bringing in helpers</b><span>A tiny radio for each subagent, up to four</span></span></div>
-    <div class="pal reveal"><span class="ohm" style="--row:2" aria-hidden="true"></span><span><b>A session needs you</b><span>It asked a question or has a plan to approve</span></span></div>
-    <div class="pal reveal"><span class="ohm" style="--row:3" aria-hidden="true"></span><span><b>Finished</b><span>A long turn just ended</span></span></div>
-    <div class="pal reveal"><span class="ohm" style="--row:4" aria-hidden="true"></span><span><b>Limit reached</b><span>Flat battery until the reset</span></span></div>
-    <div class="pal reveal"><span class="ohm" style="--row:5" aria-hidden="true"></span><span><b>Asleep</b><span>Nothing has run for 10 minutes</span></span></div>
-  </div>
-  <p class="moods-note reveal">Off until you want it: turn on “Show Ohm on the desktop” in Settings. Drag it anywhere, or right-click to hide it for an hour.</p>
 </section>
 
 <section id="sessions">
