@@ -54,9 +54,11 @@ struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        // Some of this depends on the time (staleness, reset times), so check again after every refresh.
+        let _ = model.lastRefresh
         // The menu bar label only reliably renders one Image plus Text, so Clawd and his gauge are one image.
         HStack(spacing: 5) {
-            Image(nsImage: Clawd.menuBarImage(for: model))
+            MenuBarClawd(model: model)
             if model.showPercentInMenuBar, let limit = model.menuBarLimit {
                 Text(Formatting.percent(limit.fraction))
                     .font(.system(size: 12, weight: .medium))
@@ -84,5 +86,15 @@ struct MenuBarLabel: View {
         return ([mood] + model.limits.map { limit in
             "\(limit.title) \(Formatting.percent(limit.fraction))" + (limit.resetsAt.map { " · resets \(Formatting.resetTime($0))" } ?? "")
         } + sessionLine).joined(separator: "\n")
+    }
+}
+
+/// A view of its own so a typing frame or blink redraws only the image, not the label's text and tooltip.
+private struct MenuBarClawd: View {
+    let model: AppModel
+
+    var body: some View {
+        let _ = model.lastRefresh
+        Image(nsImage: Clawd.menuBarImage(for: model))
     }
 }

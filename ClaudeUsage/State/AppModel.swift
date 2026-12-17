@@ -61,7 +61,9 @@ enum MenuBarMetric: String, CaseIterable, Identifiable {
 final class AppModel {
     // MARK: Data
 
-    var usage: OAuthUsage?
+    var usage: OAuthUsage? { didSet { limits = usage?.displayLimits ?? [] } }
+    /// `usage`'s limits, worked out once per refresh: that parses dates, and the menu bar reads these constantly.
+    private(set) var limits: [UsageLimit] = []
     var profile: OAuthProfile?
     var credential: ClaudeCredential?
     var status: StatusPageSummary?
@@ -206,9 +208,8 @@ final class AppModel {
 
     // MARK: Derived
 
-    var limits: [UsageLimit] { usage?.displayLimits ?? [] }
-    var session: UsageLimit? { usage?.session }
-    var weekly: UsageLimit? { usage?.weekly }
+    var session: UsageLimit? { limits.first { $0.kind == .session } }
+    var weekly: UsageLimit? { limits.first { $0.kind == .weekly } }
     var modelLimits: [UsageLimit] { limits.filter { $0.kind == .weeklyModel } }
 
     var hasUsage: Bool { usage != nil }

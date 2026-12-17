@@ -258,9 +258,19 @@ enum Clawd {
         image(pose: ClawdPose(mood), fill: fill, color: color, fillColor: fillColor, pixel: pixel, includeMarks: includeMarks)
     }
 
-    /// Which pose fits the current state, most pressing first, with the current animation frame.
+    /// The current mood with the current animation frame.
     @MainActor
-    static func pose(for model: AppModel, now: Date = Date()) -> ClawdPose {
+    static func pose(for model: AppModel) -> ClawdPose {
+        let mood = mood(for: model)
+        let level = model.menuBarLimit?.fraction ?? 0
+        return ClawdPose(mood, frame: model.clawdFrame, blink: model.clawdBlink,
+                         sweat: mood == .strained || (mood == .working && level >= 0.9))
+    }
+
+    /// Which mood fits the current state, most pressing first. Doesn't read the animation frame, so views that
+    /// only need the mood aren't redrawn with every frame.
+    @MainActor
+    static func mood(for model: AppModel, now: Date = Date()) -> ClawdMood {
         let level = model.menuBarLimit?.fraction ?? 0
         let mood: ClawdMood
         if model.status?.isAlert == true {
@@ -282,12 +292,8 @@ enum Clawd {
         } else {
             mood = .content
         }
-        return ClawdPose(mood, frame: model.clawdFrame, blink: model.clawdBlink,
-                         sweat: mood == .strained || (mood == .working && level >= 0.9))
+        return mood
     }
-
-    @MainActor
-    static func mood(for model: AppModel) -> ClawdMood { pose(for: model).mood }
 
     /// The menu bar image for the model's state and the chosen style.
     @MainActor
