@@ -85,8 +85,7 @@ struct MenuView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            ClawdView(pose: Clawd.pose(for: model))
-                .help("Clawd: \(Clawd.mood(for: model).label)")
+            HeaderClawd()
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text(model.accountLabel ?? "Claude Usage")
@@ -219,6 +218,17 @@ struct MenuView: View {
     private func showSettings() {
         NSApp.activate(ignoringOtherApps: true)
         openSettings()
+    }
+}
+
+/// A view of its own so a typing frame or blink redraws only him, not the whole menu, which stays in memory
+/// and keeps updating after it closes.
+private struct HeaderClawd: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ClawdView(pose: Clawd.pose(for: model))
+            .help("Clawd: \(Clawd.mood(for: model).label)")
     }
 }
 
