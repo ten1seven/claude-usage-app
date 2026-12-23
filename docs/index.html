@@ -105,6 +105,18 @@
   .meta { color: var(--faint); font-size: 14px; }
   .meta b { color: var(--muted); font-weight: 500; }
 
+  /* ---------- Works with Notchbar ---------- */
+  .notchbar {
+    display: inline-flex; align-items: center; gap: 12px; margin-top: 26px; padding: 9px 18px 9px 10px;
+    border: 1px solid var(--line); border-radius: 16px; background: var(--card);
+    text-decoration: none; transition: border-color .2s, transform .2s;
+  }
+  .notchbar:hover { border-color: rgba(255,255,255,.28); transform: translateY(-1px); }
+  .notchbar:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .notchbar svg { flex: none; width: 36px; height: 36px; }
+  .notchbar b { display: block; color: var(--ink); font: 600 15px/1.35 var(--round); }
+  .notchbar span span { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
+
   .stage { position: relative; }
   .menubar {
     height: 34px; border-radius: 10px 10px 0 0;
@@ -288,6 +300,10 @@
       </a>
       <span class="meta"><b class="version">Version 1.3.0</b> · macOS 14 or later · Apple silicon &amp; Intel</span>
     </div>
+    <a class="notchbar" href="https://ten1seven.github.io/notchbar-app/">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="nb" x2="0" y2="1"><stop stop-color="#5b80aa"/><stop offset="1" stop-color="#2b4361"/></linearGradient><clipPath id="nb-clip"><rect width="36" height="36" rx="9"/></clipPath></defs><g clip-path="url(#nb-clip)"><rect width="36" height="36" fill="url(#nb)"/><path d="M11.5 0h13v6h-13z"/><rect x="5.5" y="5" width="25" height="11" rx="3"/><rect x="8" y="8" width="5.8" height="5" rx="1.5" fill="#ff9330"/><rect x="15.1" y="8" width="5.8" height="5" rx="1.5" fill="#30d158"/><rect x="22.2" y="8" width="5.8" height="5" rx="1.5" fill="#40cbff"/></g></svg>
+      <span><b>Works with Notchbar</b><span>See your limits in your Mac's notch</span></span>
+    </a>
   </div>
 
   <div class="stage" aria-label="The app's menu bar item and its popup">
